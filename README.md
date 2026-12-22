@@ -1,0 +1,57 @@
+# Symbolic
+
+A small, deterministic reasoning assistant. **Open `index.html` in a browser** — no install, API keys, build, model, or internet connection. Alternatively, `npm start` uses Python 3 to serve the directory on `http://127.0.0.1:8000`. Run `npm test` with Node 20+ for the engine tests.
+
+The opening exchange is labeled as an example and computed at page load. Use **New chat** to start empty. Only this tab holds the conversation and facts. Reloading restores the example, not your messages.
+
+## Have a conversation
+
+Try these as separate turns in a new chat:
+
+- `Hi, I’m Alia. I like drawing and reading.` → The assistant asks what you like about drawing. Answer `Because it helps me slow down.` Then ask `Why do I like drawing?` or `What do you remember about me?` It quotes your reason rather than inventing one.
+- `Sam lives in Lima. Jules lives in Oslo. Where does Sam live?` → `What about Jules?` → `Actually, she lives in Paris.` → `Where does she live?`
+- `Sam likes chess. Jules likes chess. Who likes chess?` → `Can she swim?` → `Jules` → `Yes`. The assistant asks which person you mean before accepting an answer.
+
+The assistant treats short replies as input to the question it just asked. A bare yes/no only teaches a fact after an explicit prompt. If a rule is missing one condition, answering that question also retries the original goal. “I don’t know” leaves it unsettled. Hypotheticals don’t invite confirmations.
+
+“Actually” can replace **one explicit fact**: its exact opposite, your name, a favorite, or where someone lives. The reply identifies the replacement. Other statements still accumulate; an ordinary contradiction is not a correction. Use Memory to check the interpretation or remove an entry.
+
+## Teach a definition
+
+Try these messages in order:
+
+1. `A straight line is a line which lies evenly with the points on itself.`
+2. `What is a straight line?` — the two rules apply to the same subject. Neither runs backwards.
+3. `L is a straight line. Is it a line and does it lie evenly with the points on itself?` — both parts need proof. Use **Result** to switch between them. Inspect a rule to see the original sentence.
+4. `M is a line. Is M a straight line?` — unknown. Being a line alone isn't enough.
+
+Use `and` to share a subject or a verb (`Ada and Bea are pilots and sailors`) or to give a rule multiple conclusions. A relative clause after a class adds a property (`A glider is an aircraft that has wings`). Before the main verb it adds a condition (`Every pilot who has a badge can enter`). To clarify a second multiword class, repeat the verb: `All rescue robots are machines and are mobile devices`.
+
+The grammar treats a phrase like `evenly with the points on itself` as one verb complement. It can reason with that property, but doesn't interpret its geometry. Ask `Who is a pilot?` for individuals and `What is a pilot?` for the general rules you supplied.
+
+## Try to falsify it
+
+Start a new chat, then send these messages separately:
+
+1. `If someone is a pilot and has a badge, then they can enter. I am a pilot. Can I enter?` — unknown; inspect the missing premise.
+2. `What if I have a badge?` — entry follows in a temporary copy.
+3. `Can I enter?` — still unknown. The assumption was not saved.
+4. `I have a badge. Can I enter?` — now proven. Select a proof step to see its formula.
+5. `I cannot enter. Can I enter?` — conflicting evidence. In **Memory**, remove the badge and ask again. Only the negative evidence remains.
+
+Try invented names and predicates. For example, `All daxes are wugs. All wugs can glide. Can all daxes glide?` doesn't require a single named dax. Conversely, `Ren is a wug. Ren can glide. Can all wugs glide?` in a fresh chat is unknown. A sample is not a universal proof.
+
+## How it works
+
+- `dialogue.js` handles conversational phrasing, short answers, and topic changes. Social replies use explicit language patterns, not fabricated proofs. Follow-ups reuse a structured question with a different subject or object and run it again. The name and preferences used in conversation come from the same removable facts as other answers.
+- `language.js` parses controlled English into signed triples and range-restricted rules. `If X likes Y and Y likes Z then X trusts Z` requires the *same* Y in both conditions. Names are case-insensitive. Prefer one-word names, explicit `All`, `Every` or `No`, and one question at the end of a message.
+- `logic.js` unifies variables and joins premises on a work queue until no new signed facts remain. A fact and its negation can coexist. The engine keeps one derivation per signed fact; it doesn't enumerate alternative proofs. Strict containment, ordering and a few comparison inverses are explicit built-in rules, shown in proofs.
+- `symbolic.js` answers from those proofs, checks counterexamples, and tests universal queries with a fresh arbitrary member. It flags conflicting evidence in the selected proof rather than guessing. A missing-premise suggestion is a one-rule lookup, not proof. Removing an input rebuilds the closure. Earlier replies remain snapshots.
+- `arithmetic.js` parses arithmetic independently, with exact rational values, parentheses, `+ - * /` and nonnegative integer exponents up to 32. Input is never executed as code.
+- `app.js` supplies prompts, not answers. `proof.js` lays out the actual dependency graph; replay reveals its nodes in dependency order. The page uses local scripts and a restrictive content security policy.
+
+## Boundaries
+
+This is not an LLM, a truth checker, or a general English parser. It has no trained weights, retrieval, or outside facts. English morphology, names and pronouns are heuristic. It can reject a sentence or parse it differently than you intended; inspect **Memory** and the formulas. A proof is conditional on that interpretation and your premises. There is no automatic contraposition or assumption that a missing fact is false.
+
+To bound work, the demo limits each message to 1,500 characters and 32 sentences, memory to 100 supplied facts/rules, and inference to 800 signed facts, depth 80, and 100,000 join operations. A rejected message doesn't partially commit facts. Session memory is not intended for sensitive or high-stakes decisions.

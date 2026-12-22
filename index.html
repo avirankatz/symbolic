@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+  <title>Symbolic — Reasoning playground</title>
+  <link rel="icon" href="mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="style.css">
+  <script src="language.js" defer></script>
+  <script src="logic.js" defer></script>
+  <script src="arithmetic.js" defer></script>
+  <script src="dialogue.js" defer></script>
+  <script src="symbolic.js" defer></script>
+  <script src="proof.js" defer></script>
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="book" viewBox="0 0 24 24"><path d="M12 6c-3-2-6-2.5-10-1.5V19c4-1 7-.5 10 1.5 3-2 6-2.5 10-1.5V4.5C18 3.5 15 4 12 6Zm0 0v14.5"/></symbol>
+    <symbol id="plus" viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></symbol>
+    <symbol id="examples" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.6"/><rect x="14" y="3" width="7" height="7" rx="1.6"/><rect x="3" y="14" width="7" height="7" rx="1.6"/><rect x="14" y="14" width="7" height="7" rx="1.6"/></symbol>
+    <symbol id="down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+    <symbol id="up" viewBox="0 0 24 24"><path d="M12 20V4m-7 7 7-7 7 7"/></symbol>
+    <symbol id="close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+    <symbol id="arrow" viewBox="0 0 24 24"><path d="M4 5v7a3 3 0 0 0 3 3h13m-5-5 5 5-5 5"/></symbol>
+    <symbol id="branch" viewBox="0 0 24 24"><rect x="3" y="3" width="6" height="6" rx="1.4"/><rect x="15" y="3" width="6" height="6" rx="1.4"/><rect x="9" y="15" width="6" height="6" rx="1.4"/><path d="M6 9v1a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V9m-6 3v3"/></symbol>
+    <symbol id="database" viewBox="0 0 24 24"><ellipse cx="12" cy="5.5" rx="8" ry="3.3"/><path d="M4 5.5v13c0 4.4 16 4.4 16 0v-13M4 12c0 4.4 16 4.4 16 0"/></symbol>
+    <symbol id="expand" viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5M9 20H4v-5"/></symbol>
+    <symbol id="edit" viewBox="0 0 24 24"><path d="M4 20h4L21 7l-4-4L4 16zM14 6l4 4"/></symbol>
+    <symbol id="copy" viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="3"/><path d="M15 5a2 2 0 0 0-2-2H6a3 3 0 0 0-3 3v7a2 2 0 0 0 2 2"/></symbol>
+    <symbol id="tick" viewBox="0 0 24 24"><path d="m4 13 5 5L20 6"/></symbol>
+    <symbol id="fact" viewBox="0 0 24 24"><path d="m12 2 9 5v10l-9 5-9-5V7zm0 20V12m9-5-9 5-9-5"/></symbol>
+    <symbol id="rule" viewBox="0 0 24 24"><path d="m10.5 3-8 8a1.5 1.5 0 0 0 0 2l8 8a2 2 0 0 0 3 0l8-8a1.5 1.5 0 0 0 0-2l-8-8a2 2 0 0 0-3 0ZM8 12h8m-3-3 3 3-3 3"/></symbol>
+    <symbol id="inference" viewBox="0 0 24 24"><circle cx="5" cy="5" r="2.5"/><circle cx="5" cy="19" r="2.5"/><circle cx="19" cy="12" r="2.5"/><path d="M7.5 5c5 0 4 7 9 7m-9 7c5 0 4-7 9-7"/></symbol>
+    <symbol id="check" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="m8 12 3 3 5-6"/></symbol>
+    <symbol id="unknown" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M9 9a3 3 0 1 1 5 2.2c-1.2 1-2 1.3-2 2.8m0 3h.01"/></symbol>
+    <symbol id="alert" viewBox="0 0 24 24"><path d="M10.4 4a1.9 1.9 0 0 1 3.2 0l8 14a1.9 1.9 0 0 1-1.6 3H4a1.9 1.9 0 0 1-1.6-3zM12 9v5m0 3h.01"/></symbol>
+    <symbol id="play" viewBox="0 0 24 24"><path d="m6 4 14 8-14 8z"/></symbol>
+    <symbol id="pause" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14" stroke-width="3"/></symbol>
+    <symbol id="prev" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></symbol>
+    <symbol id="next" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+    <symbol id="trash" viewBox="0 0 24 24"><path d="M3 6h18M9 6V3h6v3m-10 0 1.5 15h11L19 6M10 10v7m4-7v7"/></symbol>
+    <symbol id="code" viewBox="0 0 24 24"><path d="m7 7-5 5 5 5m10-10 5 5-5 5m-3-13-4 16"/></symbol>
+  </svg>
+  <a class="skip" href="#prompt">Skip to message</a>
+  <header class="masthead">
+    <div class="frame bar">
+      <h1><img src="mark.svg" alt="" width="38" height="38">Symbolic</h1>
+      <span class="subtitle">Reasoning playground</span>
+      <span class="local">Running locally</span>
+      <button id="guide" class="plain" aria-label="How it works"><svg aria-hidden="true"><use href="#book"/></svg><span>How it works</span></button>
+      <button id="reset" class="outlined"><svg aria-hidden="true"><use href="#plus"/></svg>New chat</button>
+    </div>
+  </header>
+  <main class="frame workspace">
+    <section class="conversation" aria-labelledby="conversation-title">
+      <div class="section-head">
+        <h2 id="conversation-title">Conversation</h2>
+        <button class="plain mobile" id="inspect" aria-label="Open reasoning and memory"><svg aria-hidden="true"><use href="#branch"/></svg></button>
+        <button id="open-examples" class="plain"><svg aria-hidden="true"><use href="#examples"/></svg>Examples<svg aria-hidden="true"><use href="#down"/></svg></button>
+      </div>
+      <div class="scroll" id="messages" role="log" aria-label="Conversation" aria-live="polite" tabindex="0"></div>
+      <div id="suggestions"></div>
+      <form id="composer">
+        <label class="sr" for="prompt">Ask a question or teach me a fact</label>
+        <textarea id="prompt" name="message" rows="2" placeholder="Ask a question or teach me a fact…" autocomplete="off" required aria-describedby="input-hint"></textarea>
+        <div class="tools">
+          <span id="input-hint">Enter to send <span>·</span> Shift + Enter for a new line</span>
+          <button class="send" aria-label="Send message" type="submit"><svg aria-hidden="true"><use href="#up"/></svg></button>
+        </div>
+      </form>
+    </section>
+    <div id="dock">
+      <aside id="inspector" aria-label="Inspector">
+        <div class="panel-head">
+          <div role="tablist" aria-label="Inspector views">
+            <button role="tab" id="proof-tab" aria-controls="proof" aria-selected="true"><svg aria-hidden="true"><use href="#branch"/></svg>Reasoning</button>
+            <button role="tab" id="memory-tab" aria-controls="memory" aria-selected="false" tabindex="-1"><svg aria-hidden="true"><use href="#database"/></svg>Memory<span id="total"></span></button>
+          </div>
+          <button id="expand-panel" class="icon" aria-label="Expand inspector" title="Expand inspector"><svg aria-hidden="true"><use href="#expand"/></svg></button>
+        </div>
+        <section id="proof" role="tabpanel" aria-labelledby="proof-tab">
+          <div id="proof-picker" hidden><label for="results">Result</label><select id="results"></select></div>
+          <div id="canvas" class="scroll" tabindex="0" aria-label="Proof diagram">
+            <div id="graph"></div>
+          </div>
+          <div id="transport">
+            <button class="plain" id="replay"></button>
+            <progress id="progress" aria-label="Reasoning progress"></progress>
+            <span id="step"></span>
+            <div class="steppers">
+              <button class="icon" id="previous" aria-label="Previous step" title="Previous step"><svg aria-hidden="true"><use href="#prev"/></svg></button>
+              <button class="icon" id="next-step" aria-label="Next step" title="Next step"><svg aria-hidden="true"><use href="#next"/></svg></button>
+            </div>
+          </div>
+        </section>
+        <section id="memory" class="scroll" role="tabpanel" aria-labelledby="memory-tab" tabindex="0" hidden></section>
+      </aside>
+    </div>
+  </main>
+  <dialog id="theater" aria-label="Reasoning and memory"></dialog>
+  <dialog id="modal" aria-labelledby="dialog-title">
+    <div class="section-head"><h2 id="dialog-title"></h2><button class="icon" id="dismiss" aria-label="Close"><svg aria-hidden="true"><use href="#close"/></svg></button></div>
+    <div id="dialog-body"></div>
+  </dialog>
+  <template id="guide-copy">
+    <p>Symbolic uses a small English grammar, not a language model. It starts with no personal or world knowledge. The opening example runs through the same parser as your messages.</p>
+    <h3>Have a conversation</h3>
+    <p>Say “Hi” or “Ask me something”. You can answer a follow-up in a few words. When I ask about a missing fact, “yes” or “no” teaches me your answer and I’ll try the original question again.</p>
+    <blockquote>Sam lives in Oslo. Jules lives in Lima. Where does Sam live?<br>Then ask: What about Jules?</blockquote>
+    <p>To change a single fact, be explicit: “Actually, Jules lives in Tokyo.” I’ll tell you what I replaced.</p>
+    <h3>Teach it</h3>
+    <p>Use short sentences and end with one question. Name an individual first, then use “it”, “he”, or “she” for the last subject.</p>
+    <blockquote>Nova is a rover. All rovers are robots. Every robot has a sensor. Does Nova have a sensor?</blockquote>
+    <p>For a general claim, ask “Do all rovers have a sensor?” I test a fresh, arbitrary rover (X₀). Seeing one rover with a sensor isn’t enough to prove a universal rule.</p>
+    <h3>Teach a definition</h3>
+    <blockquote>A rescue robot is a robot that has a sensor and can send a signal. Nova is a rescue robot. Does Nova have a sensor and can it send a signal?</blockquote>
+    <p>Each part needs its own proof. Use Result to switch between proofs. Ask “What is a rescue robot?” to review the rules or “Who is a rescue robot?” to find examples.</p>
+    <h3>Combine conditions</h3>
+    <p>Use X, Y and Z as variables in an if–then rule. Each must appear in a condition. You can also write “someone” and “they”.</p>
+    <blockquote>If X likes Y and Y likes Z, then X trusts Z.</blockquote>
+    <h3>Explore a proof</h3>
+    <p>Ask “Why?”, “Who has a sensor?” or “Tell me about Nova”. Select a diagram node to see its logical form. Memory lists what you taught and what follows. Removing a premise recomputes the conclusions.</p>
+    <h3>Try an assumption</h3>
+    <p>Start with “What if” or “Suppose” to test a whole message without saving it. Try “Suppose Nova is red. Is it a robot?”</p>
+    <h3>Know the limits</h3>
+    <p>Missing evidence is unknown, not false. Conflicting evidence stays visible. Inferences depend on your premises, not on whether they’re true in the world. Check the interpretation in Memory, especially for unusual words.</p>
+    <p>Built-in rules cover strict containment (“in”), before/after, and comparisons of age, height, weight, size and speed. Arithmetic supports parentheses, decimals and + − × ÷ ^.</p>
+    <p>Everything runs in this tab. There are no model calls or saved chats. Reloading clears memory and restores the opening example.</p>
+  </template>
+  <div id="notice" role="status" class="sr"></div>
+  <noscript>Enable JavaScript to run this local, rule-based playground.</noscript>
+</body>
+</html>

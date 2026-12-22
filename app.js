@@ -1,0 +1,285 @@
+const byId = id => document.getElementById(id);
+const composer = byId('composer');
+const input = byId('prompt');
+const messages = byId('messages');
+const suggestions = byId('suggestions');
+const modal = byId('modal');
+const dialogBody = byId('dialog-body');
+const inspector = byId('inspector');
+const theater = byId('theater');
+const expand = byId('expand-panel');
+const memory = byId('memory');
+const label = n => n.atom ? Language.say(n.atom) : n.text;
+let chat = new Symbolic();
+
+const examples = [
+  ['Chain of deductions', 'Pip is a robin. All robins are birds. All birds have wings.\n\nDoes Pip have wings?'],
+  ['Have a conversation', 'Hi, my name is Sasha. I enjoy drawing and hiking.'],
+  ['Find a missing premise', 'Mira is a pilot. If someone is a pilot and has a badge, then they can enter. Can Mira enter?'],
+  ['Prove a general rule', 'All cedars are trees. All trees are plants. Are all cedars plants?'],
+  ['Join family relationships', 'Ada is a parent of Bea. Bea is a parent of Cal. If X is a parent of Y and Y is a parent of Z, then X is a grandparent of Z. Who is a grandparent of Cal?'],
+  ['Trace a location', 'The coin is in the purse. The purse is in the drawer. The drawer is in the desk. Where is the coin?'],
+  ['Test an assumption', 'Suppose Iris is taller than Sam. Sam is taller than Leo. Is Leo shorter than Iris?'],
+  ['Spot a contradiction', 'No robots are human. Sol is a robot. Sol is human. Is Sol human?'],
+  ['Calculate exactly', 'What is (3.5 + 1/2) × 2^3?']
+];
+
+function el(tag, className, text) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text !== undefined) node.textContent = text;
+  return node;
+}
+function icon(name) {
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  const use = document.createElementNS(svg.namespaceURI, 'use');
+  use.setAttribute('href', `#${name}`);
+  svg.setAttribute('aria-hidden', 'true');
+  svg.append(use);
+  return svg;
+}
+function button(name, className, action, symbol) {
+  const b = el('button', className);
+  if (symbol) b.append(icon(symbol));
+  if (className === 'icon') {
+    b.title = name;
+    b.setAttribute('aria-label', name);
+  } else b.append(name);
+  b.onclick = action;
+  return b;
+}
+function mark() {
+  const img = el('img');
+  img.src = 'mark.svg';
+  img.alt = '';
+  return img;
+}
+function openDialog(title, ...content) {
+  byId('dialog-title').textContent = title;
+  dialogBody.replaceChildren(...content);
+  modal.showModal();
+  modal.scrollTop = 0;
+}
+byId('dismiss').onclick = () => modal.close();
+byId('guide').onclick = () => openDialog('How it works', byId('guide-copy').content.cloneNode(true));
+byId('open-examples').onclick = () => {
+  const list = el('div', 'examples');
+  for (const [title, prompt] of examples) {
+    const b = button(title, 'example', () => { modal.close(); insert(prompt); });
+    b.append(el('span', '', prompt));
+    list.append(b);
+  }
+  openDialog('Try an example', el('p', '', 'Choose a prompt to add to your message. You can edit it before sending.'), list);
+};
+function inspect(item, heading) {
+  const detail = el('div', 'detail');
+  detail.append(el('h3', '', label(item)), el('code', '', Language.notation(item)));
+  if (item.source) detail.append(el('p', '', `From “${item.source}”.`));
+  if (item.parents) {
+    detail.append(el('h3', '', 'Depends on'));
+    const list = el('ul');
+    for (const p of item.parents) list.append(el('li', '', label(p) + (p.kind === 'missing' ? ' (missing)' : '')));
+    detail.append(list);
+  } else {
+    const note = { assumption: 'A temporary premise. It isn’t saved.', missing: 'Needed by this rule, but not established.', unknown: 'Neither this nor its opposite was established.', number: 'An input to the calculation.' };
+    detail.append(el('p', '', item.builtin ? 'A built-in rule for ordered relationships.' : note[item.kind] ?? 'Supplied in the conversation.'));
+  }
+  openDialog(heading, detail);
+}
+const viewer = createProofViewer({ el, icon, inspect, label });
+const tabs = [byId('proof-tab'), byId('memory-tab')];
+function selectTab(tab) {
+  viewer.stop();
+  for (const t of tabs) {
+    const active = t === tab;
+    t.setAttribute('aria-selected', String(active));
+    t.tabIndex = active ? 0 : -1;
+    byId(t.getAttribute('aria-controls')).hidden = !active;
+  }
+}
+for (const tab of tabs) {
+  tab.onclick = () => selectTab(tab);
+  tab.onkeydown = event => {
+    const target = { Home: tabs[0], End: tabs[1], ArrowLeft: tabs.find(t => t !== tab), ArrowRight: tabs.find(t => t !== tab) }[event.key];
+    if (!target) return;
+    event.preventDefault();
+    selectTab(target);
+    target.focus();
+  };
+}
+function expandPanel() {
+  theater.append(inspector);
+  expand.setAttribute('aria-label', 'Close inspector');
+  expand.title = 'Close inspector';
+  expand.replaceChildren(icon('close'));
+  theater.showModal();
+  tabs.find(t => t.tabIndex === 0).focus();
+}
+expand.onclick = () => theater.open ? theater.close() : expandPanel();
+byId('inspect').onclick = expandPanel;
+theater.onclose = () => {
+  if (theater.open) return;
+  viewer.stop();
+  byId('dock').append(inspector);
+  expand.setAttribute('aria-label', 'Expand inspector');
+  expand.title = 'Expand inspector';
+  expand.replaceChildren(icon('expand'));
+  (byId('dock').offsetWidth ? expand : byId('inspect')).focus();
+};
+function showProof(roots, requested = false) {
+  selectTab(tabs[0]);
+  viewer.show(roots);
+  if (!requested) return;
+  if (!theater.open && !byId('dock').offsetWidth) expandPanel();
+  else byId('canvas').focus();
+}
+
+function renderMemory() {
+  byId('total').textContent = chat.entries.length;
+  memory.replaceChildren();
+  if (!chat.entries.length) memory.append(el('p', 'empty', 'Memory is empty. Send a fact or a rule to add it here.'));
+  const derived = [...chat.db.facts.values()].filter(n => n.parents);
+  const groups = [['Facts', chat.entries.filter(e => e.atom)], ['Rules', chat.db.rules], ['Inferences', derived]];
+  for (const [name, entries] of groups) {
+    if (!entries.length) continue;
+    memory.append(el('h3', '', `${name} (${entries.length})`));
+    for (const entry of entries) {
+      const item = el('div', `memory-item ${entry.kind}`);
+      const text = el('div');
+      text.append(el('strong', '', label(entry)), el('code', '', Language.notation(entry)));
+      if (entry.atom && chat.db.facts.has(Logic.key(Logic.opposite(entry.atom)))) text.append(el('span', 'warning', 'Conflicting evidence'));
+      const action = entry.parents ? button(`Show proof: ${label(entry)}`, 'icon', () => showProof([entry], true), 'branch')
+        : button(`Forget: ${label(entry)}`, 'icon', () => confirmForget(entry), 'trash');
+      item.append(icon(entry.kind), text, action);
+      memory.append(item);
+    }
+  }
+}
+function confirmForget(entry) {
+  confirmAction('Forget this premise?', `“${label(entry)}” will be removed from memory. I’ll recompute the conclusions. Earlier replies will stay in the conversation.`, 'Forget', () => {
+    try {
+      chat.forget(entry);
+    } catch (error) {
+      if (!(error instanceof RangeError)) throw error;
+      return openDialog('Memory unchanged', el('p', '', 'Removing this premise exposed a longer proof that exceeds the work limit. Remove a related rule first.'));
+    }
+    renderMemory();
+    viewer.show([]);
+    const note = el('p', 'event', `Removed from memory: ${label(entry)}.`);
+    messages.append(note);
+    messages.scrollTop = messages.scrollHeight;
+    suggestions.replaceChildren();
+    tabs[1].focus();
+  });
+}
+function confirmAction(title, description, verb, action) {
+  const actions = el('div', 'actions');
+  const cancel = button('Cancel', 'outlined', () => modal.close());
+  actions.append(cancel, button(verb, 'danger', () => { modal.close(); action(); }));
+  openDialog(title, el('p', '', description), actions);
+  cancel.focus();
+}
+byId('reset').onclick = () => confirmAction('Start a new chat?', 'This clears the conversation, your draft and everything in memory. This can’t be undone.', 'Start new chat', () => {
+  chat = new Symbolic();
+  messages.replaceChildren();
+  const welcome = el('div', 'welcome');
+  welcome.append(mark(), el('h3', '', 'What should we reason about?'), el('p', '', 'Give me facts and rules, then ask a question. Or choose an example to get started.'));
+  messages.append(welcome);
+  suggestions.replaceChildren();
+  renderMemory();
+  showProof([]);
+  input.value = '';
+  resizeInput();
+  input.focus();
+});
+
+function copyAnswer(answer) {
+  const copy = button('Copy answer', 'icon', async () => {
+    const text = `${answer.title}\n${answer.body}`;
+    try {
+      await navigator.clipboard.writeText(text);
+      copy.replaceChildren(icon('tick'));
+      byId('notice').textContent = 'Answer copied';
+      setTimeout(() => { copy.replaceChildren(icon('copy')); byId('notice').textContent = ''; }, 1600);
+    } catch {
+      const field = el('textarea');
+      field.readOnly = true;
+      field.value = text;
+      field.setAttribute('aria-label', 'Answer');
+      openDialog('Copy the selected answer', field);
+      field.select();
+    }
+  }, 'copy');
+  return copy;
+}
+const statuses = {
+  proven: ['check', 'Proven'], refuted: ['check', 'Refuted'], found: ['database', 'Found'], learned: ['database', 'Learned'],
+  conflict: ['alert', 'Conflict'], invalid: ['alert', 'Not parsed'], unknown: ['unknown', 'Unknown'], calculated: ['check', 'Calculated'],
+  hypothesis: ['fact', 'Hypothesis'], known: ['database', 'In memory'], guide: ['book', 'Guide'], chat: ['book', 'Conversation']
+};
+function send(text, example = false) {
+  const answer = chat.respond(text);
+  messages.querySelector('.welcome')?.remove();
+  const turn = el('article', 'turn');
+  const user = el('div', 'user');
+  const meta = el('div', 'user-meta', example ? 'Example prompt' : 'You');
+  meta.append(button('Reuse prompt', 'icon', () => insert(text), 'edit'));
+  user.append(meta, el('p', 'bubble', text));
+  const reply = el('div', 'reply');
+  const author = el('div', 'author', 'Symbolic');
+  author.prepend(mark());
+  const [symbol, status] = statuses[answer.status];
+  const badge = el('span', `badge ${answer.status}`, status);
+  badge.prepend(icon(symbol));
+  const metaBar = el('div', 'meta');
+  metaBar.append(badge);
+  if (answer.roots.length) {
+    const steps = Logic.walk(answer.roots).filter(n => n.kind === 'inference').length;
+    const name = steps ? `${steps} inference${steps === 1 ? '' : 's'}` : 'View reasoning';
+    const trace = button(name, 'plain trace', () => showProof(answer.roots, true), 'branch');
+    trace.title = 'View reasoning for this answer';
+    metaBar.append(trace);
+  }
+  metaBar.append(copyAnswer(answer));
+  reply.append(author, el('h3', '', answer.title), el('p', 'explanation', answer.body));
+  if (answer.temporary) reply.append(el('p', 'temporary', 'Temporary assumption · Memory unchanged'));
+  reply.append(metaBar);
+  turn.append(user, reply);
+  messages.append(turn);
+  suggestions.replaceChildren(...answer.suggestions.map(s => button(s, 'suggestion', () => send(s), 'arrow')));
+  renderMemory();
+  showProof(answer.roots);
+  const maxTop = messages.scrollHeight - messages.clientHeight;
+  messages.scrollTop = Math.min(maxTop, Math.max(turn.offsetTop - 8, reply.offsetTop - messages.clientHeight / 3));
+  if (!example) input.focus({ preventScroll: true });
+}
+function resizeInput() {
+  input.rows = 2;
+  const line = parseFloat(getComputedStyle(input).lineHeight);
+  input.rows = Math.min(6, Math.max(2, Math.round(input.scrollHeight / line)));
+}
+function insert(text) {
+  input.setCustomValidity('');
+  input.value += (input.value.trim() ? '\n' : '') + text;
+  resizeInput();
+  input.focus();
+}
+input.oninput = () => { input.setCustomValidity(''); resizeInput(); };
+input.onkeydown = event => {
+  if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) {
+    event.preventDefault();
+    composer.requestSubmit();
+  }
+};
+composer.onsubmit = event => {
+  event.preventDefault();
+  const text = input.value.trim();
+  if (!text) {
+    input.setCustomValidity('Write a question or a fact.');
+    return input.reportValidity();
+  }
+  input.value = '';
+  resizeInput();
+  send(text);
+};
+send(examples[0][1], true);

@@ -410,14 +410,11 @@ const Language = (() => {
       const parsed = parseRule(part) ?? clauses(part, focus).map(atom => ({ kind: 'fact', atom }));
       entries.push(...parsed);
       parsed.forEach(remember);
-      if (parsed[0].atom) {
-        group = [...new Set(parsed.map(e => e.atom.s))];
-        focus = group.length === 1 ? group[0] : null;
-      }
+      if (parsed[0].atom) trackSubjects(parsed.map(e => e.atom));
       if (trial) query = ask(trial[2], focus, classes, group);
     }
     if (temporary) for (const entry of entries) if (entry.atom) entry.kind = 'assumption';
-    return { entries, focus, query, temporary, group };
+    return { entries, focus, query, temporary, group: group.length > 1 ? group : [] };
   }
 
   function predicate(a, who = a.s) {

@@ -66,7 +66,7 @@ const Dialogue = (() => {
       return chat(`You’re welcome${address}!`, 'We can keep going or switch topics.', null, ['Ask me something']);
     }
     if (/^(?:bye|goodbye|see you(?: later)?|good night)$/i.test(line)) {
-      return chat(`Goodbye${address}!`, 'If you come back to this tab before reloading, we can pick up here.');
+      return chat(`Goodbye${address}!`, 'We can pick up here next time.');
     }
     if (/^(?:ask me (?:something|a question)|let's (?:talk|chat)|can we (?:talk|chat)|skip|change the subject)$/i.test(line)) {
       return nextTopic(entries, 'Sure!');

@@ -1,8 +1,8 @@
 # Symbolic
 
-A small, deterministic reasoning assistant. **Open `index.html` in a browser** — no install, API keys, build, model, or internet connection. Alternatively, `npm start` uses Python 3 to serve the directory on `http://127.0.0.1:8000`. Run `npm test` with Node 20+ for the engine tests.
+A small, deterministic reasoning assistant. **Run `npm start`** (requires Python 3) and open `http://127.0.0.1:8000`. No install, API keys, build, model, or internet connection needed. Opening `index.html` directly also works, but browsers may not retain local storage for file URLs. Run `npm test` with Node 20+ for the engine tests.
 
-The opening exchange is labeled as an example and computed at page load. Use **New chat** to start empty. Only this tab holds the conversation and facts. Reloading restores the example, not your messages.
+The first visit opens with an example. Your conversation and draft save automatically in this browser’s local storage. Reopening the same address replays prompts and removals to rebuild memory and proofs. **Forget** leaves earlier messages intact. **New chat** clears the saved conversation, memory and draft.
 
 ## Have a conversation
 

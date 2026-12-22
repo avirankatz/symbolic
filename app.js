@@ -11,6 +11,30 @@ const expand = byId('expand-panel');
 const memory = byId('memory');
 const label = n => n.atom ? Language.say(n.atom) : n.text;
 let chat = new Symbolic();
+const storageKey = 'symbolic.session.v1';
+const warning = byId('save-warning');
+let events = [];
+let saved = null;
+
+function warn(message) {
+  warning.hidden = false;
+  warning.textContent = message;
+}
+function save(reset = false) {
+  try {
+    if (!(reset && saved === undefined) && localStorage.getItem(storageKey) !== saved) {
+      return warn('Chat changed in another tab. Changes here won’t save. Reload to see the saved chat.');
+    }
+    const next = JSON.stringify({ events, draft: input.value });
+    localStorage.setItem(storageKey, next);
+    saved = next;
+    if (location.protocol === 'file:') {
+      warn('This browser may not keep changes to local files. Run npm start and use http://127.0.0.1:8000 for reliable saving.');
+    } else warning.hidden = true;
+  } catch {
+    warn('Changes couldn’t be saved in this browser.');
+  }
+}
 
 const examples = [
   ['Chain of deductions', 'Pip is a robin. All robins are birds. All birds have wings.\n\nDoes Pip have wings?'],
@@ -157,20 +181,25 @@ function renderMemory() {
 }
 function confirmForget(entry) {
   confirmAction('Forget this premise?', `“${label(entry)}” will be removed from memory. I’ll recompute the conclusions. Earlier replies will stay in the conversation.`, 'Forget', () => {
+    const removed = chat.entries.indexOf(entry);
     try {
       chat.forget(entry);
     } catch (error) {
       if (!(error instanceof RangeError)) throw error;
       return openDialog('Memory unchanged', el('p', '', 'Removing this premise exposed a longer proof that exceeds the work limit. Remove a related rule first.'));
     }
+    events.push({ removed });
+    save();
     renderMemory();
     viewer.show([]);
-    const note = el('p', 'event', `Removed from memory: ${label(entry)}.`);
-    messages.append(note);
+    appendRemoval(entry);
     messages.scrollTop = messages.scrollHeight;
     suggestions.replaceChildren();
     tabs[1].focus();
   });
+}
+function appendRemoval(entry) {
+  messages.append(el('p', 'event', `Removed from memory: ${label(entry)}.`));
 }
 function confirmAction(title, description, verb, action) {
   const actions = el('div', 'actions');
@@ -181,6 +210,14 @@ function confirmAction(title, description, verb, action) {
 }
 byId('reset').onclick = () => confirmAction('Start a new chat?', 'This clears the conversation, your draft and everything in memory. This can’t be undone.', 'Start new chat', () => {
   chat = new Symbolic();
+  events = [];
+  input.value = '';
+  save(true);
+  showWelcome();
+  resizeInput();
+  input.focus();
+});
+function showWelcome() {
   messages.replaceChildren();
   const welcome = el('div', 'welcome');
   welcome.append(mark(), el('h3', '', 'What should we reason about?'), el('p', '', 'Give me facts and rules, then ask a question. Or choose an example to get started.'));
@@ -188,10 +225,7 @@ byId('reset').onclick = () => confirmAction('Start a new chat?', 'This clears th
   suggestions.replaceChildren();
   renderMemory();
   showProof([]);
-  input.value = '';
-  resizeInput();
-  input.focus();
-});
+}
 
 function copyAnswer(answer) {
   const copy = button('Copy answer', 'icon', async () => {
@@ -219,6 +253,12 @@ const statuses = {
 };
 function send(text, example = false) {
   const answer = chat.respond(text);
+  events.push({ text, example });
+  if (!example) save();
+  appendTurn({ text, answer, example }, true);
+  if (!example) input.focus({ preventScroll: true });
+}
+function appendTurn({ text, answer, example }, latest) {
   messages.querySelector('.welcome')?.remove();
   const turn = el('article', 'turn');
   const user = el('div', 'user');
@@ -246,12 +286,12 @@ function send(text, example = false) {
   reply.append(metaBar);
   turn.append(user, reply);
   messages.append(turn);
+  if (!latest) return;
   suggestions.replaceChildren(...answer.suggestions.map(s => button(s, 'suggestion', () => send(s), 'arrow')));
   renderMemory();
   showProof(answer.roots);
   const maxTop = messages.scrollHeight - messages.clientHeight;
   messages.scrollTop = Math.min(maxTop, Math.max(turn.offsetTop - 8, reply.offsetTop - messages.clientHeight / 3));
-  if (!example) input.focus({ preventScroll: true });
 }
 function resizeInput() {
   input.rows = 2;
@@ -261,10 +301,10 @@ function resizeInput() {
 function insert(text) {
   input.setCustomValidity('');
   input.value += (input.value.trim() ? '\n' : '') + text;
-  resizeInput();
+  input.oninput();
   input.focus();
 }
-input.oninput = () => { input.setCustomValidity(''); resizeInput(); };
+input.oninput = () => { input.setCustomValidity(''); resizeInput(); save(); };
 input.onkeydown = event => {
   if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) {
     event.preventDefault();
@@ -282,4 +322,29 @@ composer.onsubmit = event => {
   resizeInput();
   send(text);
 };
-send(examples[0][1], true);
+function start() {
+  let session;
+  try {
+    saved = localStorage.getItem(storageKey);
+    if (saved !== null) session = restoreSession(saved);
+  } catch {
+    warn('Couldn’t load your chat. Start a new chat to replace the saved data.');
+    saved = undefined;
+  }
+  if (!session) return send(examples[0][1], true);
+  chat = session.chat;
+  events = session.events;
+  input.value = session.draft;
+  resizeInput();
+  if (!events.length) return showWelcome();
+  session.turns.forEach((turn, i) => {
+    if (turn.entry) appendRemoval(turn.entry);
+    else appendTurn(turn, i === events.length - 1);
+  });
+  if (session.turns.at(-1).entry) {
+    renderMemory();
+    showProof([]);
+    messages.scrollTop = messages.scrollHeight;
+  }
+}
+start();

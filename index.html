@@ -13,6 +13,7 @@
   <script src="dialogue.js" defer></script>
   <script src="symbolic.js" defer></script>
   <script src="proof.js" defer></script>
+  <script src="session.js" defer></script>
   <script src="app.js" defer></script>
 </head>
 <body>
@@ -63,6 +64,7 @@
       <div class="scroll" id="messages" role="log" aria-label="Conversation" aria-live="polite" tabindex="0"></div>
       <div id="suggestions"></div>
       <form id="composer">
+        <div id="save-warning" role="status" hidden></div>
         <label class="sr" for="prompt">Ask a question or teach me a fact</label>
         <textarea id="prompt" name="message" rows="2" placeholder="Ask a question or teach me a fact…" autocomplete="off" required aria-describedby="input-hint"></textarea>
         <div class="tools">
@@ -127,7 +129,7 @@
     <h3>Know the limits</h3>
     <p>Missing evidence is unknown, not false. Conflicting evidence stays visible. Inferences depend on your premises, not on whether they’re true in the world. Check the interpretation in Memory, especially for unusual words.</p>
     <p>Built-in rules cover strict containment (“in”), before/after, and comparisons of age, height, weight, size and speed. Arithmetic supports parentheses, decimals and + − × ÷ ^.</p>
-    <p>Everything runs in this tab. There are no model calls or saved chats. Reloading clears memory and restores the opening example.</p>
+    <p>Everything runs locally, without model calls. This browser automatically saves your conversation, memory and draft. Use New chat to clear them.</p>
   </template>
   <div id="notice" role="status" class="sr"></div>
   <noscript>Enable JavaScript to run this local, rule-based playground.</noscript>

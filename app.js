@@ -38,6 +38,7 @@ function save(reset = false) {
 
 const examples = [
   ['Chain of deductions', 'Pip is a robin. All robins are birds. All birds have wings.\n\nDoes Pip have wings?'],
+  ['Import population, literacy and language estimates from Unicode CLDR 47', 'Learn world facts v1'],
   ['Have a conversation', 'Hi, my name is Sasha. I enjoy drawing and hiking.'],
   ['Find a missing premise', 'Mira is a pilot. If someone is a pilot and has a badge, then they can enter. Can Mira enter?'],
   ['Prove a general rule', 'All cedars are trees. All trees are plants. Are all cedars plants?'],
@@ -106,7 +107,7 @@ function inspect(item, heading) {
     detail.append(list);
   } else {
     const note = { assumption: 'A temporary premise. It isn’t saved.', missing: 'Needed by this rule, but not established.', unknown: 'Neither this nor its opposite was established.', number: 'An input to the calculation.' };
-    detail.append(el('p', '', item.builtin ? 'A built-in rule for ordered relationships.' : note[item.kind] ?? 'Supplied in the conversation.'));
+    detail.append(el('p', '', item.builtin ? 'A built-in rule for ordered relationships.' : item.world ? 'Historical dataset estimate.' : note[item.kind] ?? 'Supplied in the conversation.'));
   }
   openDialog(heading, detail);
 }

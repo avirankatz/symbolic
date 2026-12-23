@@ -85,4 +85,8 @@ Try invented names and predicates. For example, `All daxes are wugs. All wugs ca
 
 This is not an LLM, a truth checker, or a general English parser. Chat starts without trained weights or outside facts. The decision CLI accepts verified data from explicitly selected sources. English morphology, names and pronouns are heuristic. It can reject a sentence or parse it differently than you intended; inspect **Memory** and the formulas. A proof is conditional on that interpretation and your premises. There is no automatic contraposition or assumption that a missing fact is false.
 
-To bound work, chat limits each message to 1,500 characters and 32 sentences, memory to 100 supplied facts/rules, and inference to 800 signed facts, depth 80, and 100,000 join work units. A rejected message doesn't partially commit facts. Session memory is not intended for sensitive or high-stakes decisions.
+To bound work, chat limits each message to 1,500 characters and 32 sentences, memory to 2,000 supplied facts/rules, and inference to 800 signed facts (5,000 above 100 entries), depth 80, and 100,000 join work units (500,000 above 100 entries). A rejected message doesn't partially commit facts. Session memory is not intended for sensitive or high-stakes decisions.
+
+## World facts v1
+
+Send `Learn world facts v1` once to add 884 historical CLDR 47 estimates. Ask `What does Canada have?` or `Tell me about Japan`. The entries are English descriptions. Percentages can overlap. This subset omits fractional readings and names that cannot be parsed reliably. See [source details](docs/acquisition.md). The offline projection was generated with `node tools/world.js` on Node 24. Keep the v1 rows and order fixed for replay. Use a new version for changed data or display names.

@@ -2,7 +2,15 @@ const Symbolic = (() => {
   const node = typeof module !== 'undefined';
   const { say, predicate, cap, askAbout, preference, singular } = node ? require('./language') : Language;
   const dialogue = node ? require('./dialogue') : Dialogue;
-  const { saturate, key, id, opposite, walk, gap, unify } = node ? require('./logic') : Logic;
+  const { saturate: close, key, id, opposite, walk, gap, unify } = node ? require('./logic') : Logic;
+  const saturate = entries => close(entries, entries.length > 100 ? {maxFacts: 5000, maxWork: 500000} : {});
+  const language = node ? require('./language') : Language;
+  function worldTurn() {
+    const rows = node ? require('./world') : WorldFacts;
+    return { entries: rows.map(([line, pointer]) => ({
+      ...language.parse(line).entries[0], source: 'Unicode CLDR 47 ' + pointer, world: true
+    })) };
+  }
   const math = node ? require('./arithmetic') : calculate;
   const list = new Intl.ListFormat('en');
 
@@ -222,7 +230,8 @@ const Symbolic = (() => {
           this.last = answer;
           return answer;
         }
-        const turn = dialogue.read(text, this);
+        const importing = /^learn world facts v1[.]?$/i.test(text);
+        const turn = importing ? worldTurn() : dialogue.read(text, this);
         if (turn.reply) {
           this.pending = turn.reply.pending;
           return turn.reply;
@@ -241,14 +250,18 @@ const Symbolic = (() => {
         const known = new Set(retained.map(id));
         const added = entries.filter(e => !known.has(id(e)) && known.add(id(e)));
         const next = [...retained, ...added];
-        if (next.length > 100) throw new RangeError('Memory holds 100 facts and rules. Remove an entry or start a new chat.');
+        if (next.length > 2000) throw new RangeError('Memory holds 2,000 facts and rules. Remove an entry or start a new chat.');
         const db = added.length || removed ? saturate(next) : this.db;
         let answer;
         if (!query) answer = learned(this.db, db, added, temporary);
         else if (query.type === 'check') answer = check(db, query, !temporary && !turn.resumed);
         else if (query.type === 'universal') answer = universal(next, db, query);
         else answer = lookup(db, query, temporary);
-        if (removed) answer.body = `I replaced “${label(removed)}” with “${label(entries[0])}”. ${answer.status === 'learned' ? '' : answer.body}`.trim();
+        if (importing && answer.status === 'learned') {
+          answer.title = 'Added ' + added.length + ' world facts.';
+          answer.body = 'Historical estimates from Unicode CLDR 47. Language shares may overlap. Missing values are unknown. Inspect a fact for its source field.';
+          answer.suggestions = ['What does Canada have?', 'Tell me about Japan'];
+        } else if (removed) answer.body = `I replaced “${label(removed)}” with “${label(entries[0])}”. ${answer.status === 'learned' ? '' : answer.body}`.trim();
         else if (turn.resumed && answer.status === 'unknown') answer.body = `Thanks. ${summarize(added)} That still doesn’t settle the original question.`;
         else if (turn.resumed && answer.roots[0]?.kind === 'fact') answer.body = 'Thanks for letting me know. I’ll remember that in this chat.';
         else if (answer.status === 'learned' && answer.roots.every(n => !n.parents)) {

@@ -7,16 +7,10 @@ function calculate(input) {
   if (tokens.length > 80) throw new RangeError('Try a shorter expression, with at most 80 numbers and operators.');
   let pos = 0;
   function value(n, d, parents, expression) {
-    if (!d) throw new RangeError('Division by zero is undefined. Use a nonzero divisor.');
-    if (d < 0n) { n = -n; d = -d; }
-    let a = n < 0n ? -n : n, b = d;
-    while (b) [a, b] = [b, a % b];
-    n /= a;
-    d /= a;
-    const label = d === 1n ? String(n) : `${n}/${d}`;
-    if (label.length > 80) throw new RangeError('The result is too large to display. Try smaller numbers.');
+    const fraction = calculate.rational(n, d);
+    const { label } = fraction;
     const text = parents ? `${expression} = ${label}` : label;
-    return { n, d, label, proof: { kind: parents ? 'calculation' : 'number', text, parents } };
+    return { ...fraction, proof: { kind: parents ? 'calculation' : 'number', text, parents } };
   }
   function invalid() { throw new SyntaxError('Check the numbers, operators and parentheses. Try “(12 + 3) × 4”.'); }
   const precedence = new Map([['+', 1], ['-', 1], ['*', 2], ['/', 2], ['^', 3]]);
@@ -54,5 +48,18 @@ function calculate(input) {
   if (pos !== tokens.length) invalid();
   return result;
 }
+
+// Also used by the decision evaluator. Only display strings cross the JSON boundary.
+calculate.rational = function rational(n, d = 1n) {
+  if (!d) throw new RangeError('Division by zero is undefined. Use a nonzero divisor.');
+  if (d < 0n) { n = -n; d = -d; }
+  let a = n < 0n ? -n : n, b = d;
+  while (b) [a, b] = [b, a % b];
+  n /= a;
+  d /= a;
+  const label = d === 1n ? String(n) : `${n}/${d}`;
+  if (label.length > 80) throw new RangeError('The result is too large to display. Try smaller numbers.');
+  return { n, d, label };
+};
 
 if (typeof module !== 'undefined') module.exports = calculate;

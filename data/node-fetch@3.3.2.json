@@ -1,0 +1,47 @@
+{
+  "source": "https://registry.npmjs.org/node-fetch/3.3.2",
+  "retrieved": "2026-12-23T03:22:32.689Z",
+  "digest": "9e5eec070ee1cadd033210cbe45f8904dc426705817942364e967b5666549c70",
+  "claims": [
+    {
+      "atom": {
+        "s": "node-fetch@3.3.2",
+        "p": "version",
+        "o": "3.3.2"
+      },
+      "locator": "/version"
+    },
+    {
+      "atom": {
+        "s": "node-fetch@3.3.2",
+        "p": "unpacked bytes",
+        "o": "107319"
+      },
+      "locator": "/dist/unpackedSize"
+    },
+    {
+      "atom": {
+        "s": "node-fetch@3.3.2",
+        "p": "file count",
+        "o": "17"
+      },
+      "locator": "/dist/fileCount"
+    },
+    {
+      "atom": {
+        "s": "node-fetch@3.3.2",
+        "p": "declared dependencies",
+        "o": "3"
+      },
+      "locator": "/dependencies"
+    },
+    {
+      "atom": {
+        "s": "node-fetch@3.3.2",
+        "p": "declared license",
+        "o": "MIT"
+      },
+      "locator": "/license"
+    }
+  ]
+}

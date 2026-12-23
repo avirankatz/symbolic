@@ -1,0 +1,48 @@
+{
+  "title": "Rent a field recorder for one dawn",
+  "actions": ["Breeze", "Storm", "Summit"],
+  "states": [
+    {"name": "Calm", "facts": [
+      ["Breeze", "usable minutes", "90"],
+      ["Storm", "usable minutes", "70"],
+      ["Summit", "usable minutes", "100"]
+    ]},
+    {"name": "Gusts", "facts": [
+      ["Breeze", "usable minutes", "25"],
+      ["Storm", "usable minutes", "65"],
+      ["Summit", "usable minutes", "95"]
+    ]}
+  ],
+  "priors": [
+    {"name": "Sheltered forecast", "probabilities": ["4/5", "1/5"]},
+    {"name": "Exposed forecast", "probabilities": ["2/5", "3/5"]}
+  ],
+  "facts": [
+    ["you", "owns", "Finch"],
+    ["Finch", "outputs", "Stereo"],
+    ["Breeze", "accepts", "Stereo"],
+    ["Storm", "accepts", "Stereo"],
+    ["Summit", "accepts", "Stereo"],
+    ["Breeze", "rental credits", "8"],
+    ["Storm", "rental credits", "16"],
+    ["Summit", "rental credits", "25"],
+    ["you", "available credits", "20"],
+    ["you", "delivery target minutes", "60"],
+    ["you", "delivery bonus points", "20"]
+  ],
+  "rules": [
+    {"if": [["you", "owns", "?mic"], ["?mic", "outputs", "?signal"]],
+     "then": ["you", "can supply", "?signal"]},
+    {"if": [["?kit", "accepts", "?signal"], ["you", "can supply", "?signal"]],
+     "then": ["?kit", "works for", "you"]}
+  ],
+  "require": [
+    {"name": "Compatible input", "test": ["holds", "$action", "works for", "you"]},
+    {"name": "Affordable", "test": ["<=", ["value", "$action", "rental credits"], ["value", "you", "available credits"]]}
+  ],
+  "utility": [
+    {"name": "One point per usable minute", "value": ["value", "$action", "usable minutes"]},
+    {"name": "Delivery bonus", "value": ["if", [">=", ["value", "$action", "usable minutes"], ["value", "you", "delivery target minutes"]], ["value", "you", "delivery bonus points"], 0]},
+    {"name": "One point per credit spent", "value": ["-", 0, ["value", "$action", "rental credits"]]}
+  ]
+}

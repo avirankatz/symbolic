@@ -1,8 +1,39 @@
 # Symbolic
 
-A small, deterministic reasoning assistant. **Run `npm start`** (requires Python 3) and open `http://127.0.0.1:8000`. No install, API keys, build, model, or internet connection needed. Opening `index.html` directly also works, but browsers may not retain local storage for file URLs. Run `npm test` with Node 20+ for the engine tests.
+A deterministic reasoning assistant and decision research lab. **Run `npm start`** (requires Python 3) and open `http://127.0.0.1:8000`. No install, API keys, build, model, or internet connection needed. Opening `index.html` directly also works, but browsers may not retain local storage for file URLs. Run `npm test` with Node 20+ for the engine tests.
 
 The first visit opens with an example. Your conversation and draft save automatically in this browser’s local storage. Reopening the same address replays prompts and removals to rebuild memory and proofs. **Forget** leaves earlier messages intact. **New chat** clears the saved conversation, memory and draft.
+
+For a portable single-file browser version, run `node tools/standalone.js > Symbolic.html`. The research runners and evidence verifier use Node and remain separate.
+
+## Make a decision
+
+Open **Decide**. The fictional commute starts with a budget of six, a 40% chance of rain and a six-point benefit from an activity you like. Click **Evaluate options** after edits.
+
+- Choose **No** for cycling. Train takes the lead. Choose **Unknown** and the lab withholds a recommendation.
+- Clear the budget and leave cycling unknown. Close the lab and teach the chat `My budget is 6. I like cycling.` Reopen it and enable **Include current chat memory**. Bike now wins if you must choose immediately. Checking the simulated radar first is worth four points net. A wet reading changes the choice to Train.
+- Inspect **Evidence and calculations** to trace each requirement and contribution. Review the weights under **What would change the choice?** The six-point benefit can drop to 2.8 points before Bike and Train tie.
+- Choose **Compare your own options** to enter a table. Each measure earns its weight times its value. Set negative weights for costs and hard limits for nonnegotiable conditions. An empty cell looks up that subject and predicate. For example, `Bus costs 2. Bus takes 25.` supplies two cells for Bus with chat memory enabled. Use the same units for a measure in every row.
+- **Edit as JSON** exposes the formal model. Load [a field recording decision](research/field-recording.json) to see disagreement between forecasts. Downloads capture model inputs and omit chat memory. Lab drafts live in the current tab until reload or New chat. They do not change your conversation.
+
+## Run the research
+
+Node 20+ runs the following offline. Append `--json` to a decision command for proof IDs, scores, sensitivity, signal policies and source metadata.
+
+```sh
+npm test
+npm run research
+node examples/commute.js | node tools/decide.js - --profile examples/profile.txt
+node tools/decide.js research/field-recording.json
+node tools/decide.js examples/localization.json --historical --evidence data/cldr-47.snapshot data/cldr-47.json
+node tools/decide.js examples/packages.json --historical --evidence data/ky@1.7.5.snapshot data/ky@1.7.5.json --evidence data/node-fetch@3.3.2.snapshot data/node-fetch@3.3.2.json
+```
+
+The last two commands deliberately replay archived data at retrieval time. Omit `--historical` for the 30-day freshness check. Only the explicit acquisition CLI contacts publishers. The browser keeps its original network restrictions.
+
+- [Research question, experiments and failures](research/README.md) and [real-data coverage study](research/coverage.md)
+- [Decision language and formal semantics](docs/decisions.md) and [signed logic](docs/logic.md)
+- [Acquire, review and verify online evidence](docs/acquisition.md)
 
 ## Have a conversation
 
@@ -45,13 +76,13 @@ Try invented names and predicates. For example, `All daxes are wugs. All wugs ca
 
 - `dialogue.js` handles conversational phrasing, short answers, and topic changes. Social replies use explicit language patterns, not fabricated proofs. Follow-ups reuse a structured question with a different subject or object and run it again. The name and preferences used in conversation come from the same removable facts as other answers.
 - `language.js` parses controlled English into signed triples and range-restricted rules. `If X likes Y and Y likes Z then X trusts Z` requires the *same* Y in both conditions. Names are case-insensitive. Prefer one-word names, explicit `All`, `Every` or `No`, and one question at the end of a message.
-- `logic.js` unifies variables and joins premises on a work queue until no new signed facts remain. A fact and its negation can coexist. The engine keeps one derivation per signed fact; it doesn't enumerate alternative proofs. Strict containment, ordering and a few comparison inverses are explicit built-in rules, shown in proofs.
+- `logic.js` unifies variables and joins premises on a work queue until no new signed facts remain. A fact and its negation can coexist. The engine retains one derivation per signed fact, preferring an independent proof free of disputed premises. Strict containment, ordering and a few comparison inverses are explicit built-in rules, shown in proofs.
 - `symbolic.js` answers from those proofs, checks counterexamples, and tests universal queries with a fresh arbitrary member. It flags conflicting evidence in the selected proof rather than guessing. A missing-premise suggestion is a one-rule lookup, not proof. Removing an input rebuilds the closure. Earlier replies remain snapshots.
 - `arithmetic.js` parses arithmetic independently, with exact rational values, parentheses, `+ - * /` and nonnegative integer exponents up to 32. Input is never executed as code.
 - `app.js` supplies prompts, not answers. `proof.js` lays out the actual dependency graph; replay reveals its nodes in dependency order. The page uses local scripts and a restrictive content security policy.
 
 ## Boundaries
 
-This is not an LLM, a truth checker, or a general English parser. It has no trained weights, retrieval, or outside facts. English morphology, names and pronouns are heuristic. It can reject a sentence or parse it differently than you intended; inspect **Memory** and the formulas. A proof is conditional on that interpretation and your premises. There is no automatic contraposition or assumption that a missing fact is false.
+This is not an LLM, a truth checker, or a general English parser. Chat starts without trained weights or outside facts. The decision CLI accepts verified data from explicitly selected sources. English morphology, names and pronouns are heuristic. It can reject a sentence or parse it differently than you intended; inspect **Memory** and the formulas. A proof is conditional on that interpretation and your premises. There is no automatic contraposition or assumption that a missing fact is false.
 
-To bound work, the demo limits each message to 1,500 characters and 32 sentences, memory to 100 supplied facts/rules, and inference to 800 signed facts, depth 80, and 100,000 join operations. A rejected message doesn't partially commit facts. Session memory is not intended for sensitive or high-stakes decisions.
+To bound work, chat limits each message to 1,500 characters and 32 sentences, memory to 100 supplied facts/rules, and inference to 800 signed facts, depth 80, and 100,000 join work units. A rejected message doesn't partially commit facts. Session memory is not intended for sensitive or high-stakes decisions.

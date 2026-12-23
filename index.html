@@ -14,7 +14,11 @@
   <script src="symbolic.js" defer></script>
   <script src="proof.js" defer></script>
   <script src="session.js" defer></script>
+  <script src="model.js" defer></script>
+  <script src="decision.js" defer></script>
+  <script src="examples/commute.js" defer></script>
   <script src="app.js" defer></script>
+  <script src="lab.js" defer></script>
 </head>
 <body>
   <svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
@@ -50,6 +54,7 @@
       <h1><img src="mark.svg" alt="" width="38" height="38">Symbolic</h1>
       <span class="subtitle">Reasoning playground</span>
       <span class="local">Running locally</span>
+      <button id="decide" class="outlined"><svg aria-hidden="true"><use href="#branch"/></svg>Decide</button>
       <button id="guide" class="plain" aria-label="How it works"><svg aria-hidden="true"><use href="#book"/></svg><span>How it works</span></button>
       <button id="reset" class="outlined"><svg aria-hidden="true"><use href="#plus"/></svg>New chat</button>
     </div>
@@ -126,11 +131,59 @@
     <p>Ask “Why?”, “Who has a sensor?” or “Tell me about Nova”. Select a diagram node to see its logical form. Memory lists what you taught and what follows. Removing a premise recomputes the conclusions.</p>
     <h3>Try an assumption</h3>
     <p>Start with “What if” or “Suppose” to test a whole message without saving it. Try “Suppose Nova is red. Is it a robot?”</p>
+    <h3>Compare alternatives</h3>
+    <p>Open Decide to compare options, edit a model or try a decision under uncertainty. Enable chat memory to use the current facts and rules. Verify every assumption before relying on the result.</p>
     <h3>Know the limits</h3>
     <p>Missing evidence is unknown, not false. Conflicting evidence stays visible. Inferences depend on your premises, not on whether they’re true in the world. Check the interpretation in Memory, especially for unusual words.</p>
     <p>Built-in rules cover strict containment (“in”), before/after, and comparisons of age, height, weight, size and speed. Arithmetic supports parentheses, decimals and + − × ÷ ^.</p>
     <p>Everything runs locally, without model calls. This browser automatically saves your conversation, memory and draft. Use New chat to clear them.</p>
   </template>
+  <dialog id="lab" aria-labelledby="lab-title">
+    <div class="section-head">
+      <h2 id="lab-title">Decision lab</h2>
+      <button class="icon" id="close-lab" aria-label="Close decision lab"><svg aria-hidden="true"><use href="#close"/></svg></button>
+    </div>
+    <div class="lab-columns">
+      <section id="setup">
+        <label for="mode">Decision model</label>
+        <select id="mode">
+          <option value="sample">Example · A rainy commute</option>
+          <option value="simple">Compare your own options</option>
+          <option value="custom">Edit or load JSON</option>
+        </select>
+        <div id="commute">
+          <p>Bike, train or taxi? Rain has a 40% chance. The model subtracts one point per minute and per fare unit, then adds six points for cycling if you like it.</p>
+          <div class="lab-pair">
+            <label>Budget<input id="budget" value="6" inputmode="numeric"></label>
+            <label>Do you like cycling?<select id="cycling"><option>Yes</option><option>No</option><option>Unknown</option></select></label>
+          </div>
+          <p>To use your chat instead, clear the budget, select Unknown and enable memory. Try teaching “My budget is 6. I like cycling.”</p>
+        </div>
+        <div id="builder" hidden>
+          <p>Give each measure a weight in points per unit. Use negative weights for costs. Set optional hard limits. Leave a value blank to look it up in memory.</p>
+          <div class="scroll" id="grid"></div>
+          <div class="lab-tools">
+            <button class="plain" id="add-option">+ Option</button>
+            <button class="plain" id="add-measure">+ Measure</button>
+          </div>
+        </div>
+        <div id="custom" hidden>
+          <label for="program">Model JSON</label>
+          <textarea id="program" rows="12" spellcheck="false"></textarea>
+          <label>Load a local model<input type="file" id="load-model" accept=".json"></label>
+          <p>Use integers or quote exact decimals and fractions. Online evidence packs require the command-line verifier.</p>
+        </div>
+        <div id="model-tools" class="lab-tools">
+          <button class="plain" id="edit-model">Edit as JSON</button>
+          <button class="plain" id="save-model">Download model</button>
+        </div>
+        <label class="toggle"><input type="checkbox" id="context"> Include current chat memory</label>
+        <p>Local experiment only. Your chat stays unchanged. Downloads exclude chat memory. Unsaved edits reset on reload or New chat.</p>
+        <button id="compare">Evaluate options</button>
+      </section>
+      <section id="report" aria-label="Decision results" tabindex="-1"></section>
+    </div>
+  </dialog>
   <div id="notice" role="status" class="sr"></div>
   <noscript>Enable JavaScript to run this local, rule-based playground.</noscript>
 </body>

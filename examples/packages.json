@@ -1,0 +1,13 @@
+{
+  "title": "Package metadata trade-off, assuming both satisfy the functional requirements",
+  "actions": ["ky@1.7.5", "node-fetch@3.3.2"],
+  "states": [{"name": "Pinned manifests"}],
+  "priors": [{"name": "As reported", "probabilities": [1]}],
+  "require": [
+    {"name": "Declares MIT", "test": ["attribute", "$action", "declared license", "MIT"]}
+  ],
+  "utility": [
+    {"name": "One point lost per unpacked byte", "value": ["-", 0, ["value", "$action", "unpacked bytes"]]},
+    {"name": "20000 points lost per declared dependency", "value": ["*", -20000, ["value", "$action", "declared dependencies"]]}
+  ]
+}

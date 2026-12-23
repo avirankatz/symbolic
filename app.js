@@ -208,8 +208,9 @@ function confirmAction(title, description, verb, action) {
   openDialog(title, el('p', '', description), actions);
   cancel.focus();
 }
-byId('reset').onclick = () => confirmAction('Start a new chat?', 'This clears the conversation, your draft and everything in memory. This can’t be undone.', 'Start new chat', () => {
+byId('reset').onclick = () => confirmAction('Start a new chat?', 'This clears the conversation, your draft, decision edits and everything in memory. This can’t be undone.', 'Start new chat', () => {
   chat = new Symbolic();
+  document.dispatchEvent(new Event('symbolic-reset'));
   events = [];
   input.value = '';
   save(true);

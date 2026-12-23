@@ -1,0 +1,21 @@
+{
+  "title": "Choose one language for a pilot with a fixed number of readers",
+  "actions": ["English", "French"],
+  "states": [{"name":"Canada"}, {"name":"France"}],
+  "priors": [
+    {"name":"75% of readers from Canada", "probabilities":["3/4","1/4"]},
+    {"name":"75% of readers from France", "probabilities":["1/4","3/4"]}
+  ],
+  "facts": [["English","code","en"], ["French","code","fr"], ["Canada","maps to","territory-CA"], ["France","maps to","territory-FR"]],
+  "rules": [
+    {"if":[["?region","maps to","?id"],["?id","cldr 47 en population percent","?x"]],"then":["?region","English share","?x"]},
+    {"if":[["?region","maps to","?id"],["?id","cldr 47 fr population percent","?x"]],"then":["?region","French share","?x"]}
+  ],
+  "require": [
+    {"name":"Supported language","test":["or",["attribute","$action","code","en"],["attribute","$action","code","fr"]]}
+  ],
+  "utility": [
+    {"name":"Expected language share as a proxy for reach",
+     "value":["if",["attribute","$action","code","en"],["value","$state","English share"],["value","$state","French share"]]}
+  ]
+}

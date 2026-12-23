@@ -1,8 +1,9 @@
 // A finite, function-free rule language. Only ?-prefixed terms are variables.
 const Logic = (() => {
   const variable = term => term.startsWith('?');
-  const polarity = a => (a.neg ? '!' : '') + a.p;
-  const key = a => JSON.stringify([polarity(a), a.s.toLowerCase(), a.o.toLowerCase()]);
+  const polarity = a => (a.neg ? '!' : '+') + a.p;
+  const canonical = term => variable(term) ? term : term.toLowerCase();
+  const key = a => JSON.stringify([polarity(a), canonical(a.s), canonical(a.o)]);
   const opposite = a => ({ ...a, neg: !a.neg });
   const ground = (a, env) => ({ ...a, s: env.get(a.s) ?? a.s, o: env.get(a.o) ?? a.o });
   const id = entry => entry.atom ? key(entry.atom) : JSON.stringify([...entry.if, entry.then].map(key));
@@ -38,64 +39,165 @@ const Logic = (() => {
   relation('is before', 'is after');
   relation('is after', 'is before');
 
-  function saturate(entries) {
-    const facts = new Map();
-    const queue = [];
-    const triggers = new Map();
-    const seen = new Map();
-    let work = 0;
-    const limit = () => { throw new RangeError('This proof got too large. Try fewer facts or more specific rules.'); };
-    const add = proof => {
-      const k = key(proof.atom);
-      if (facts.has(k)) return;
-      if (facts.size >= 800 || proof.depth > 80) limit();
-      facts.set(k, proof);
-      queue.push(proof);
-    };
-    const rules = entries.filter(e => e.kind === 'rule');
-    for (const rule of [...rules, ...axioms]) {
-      rule.if.forEach((a, index) => {
-        const p = polarity(a);
-        if (!triggers.has(p)) triggers.set(p, []);
-        triggers.get(p).push({ rule, index });
-      });
-    }
-    for (const entry of entries) if (entry.atom) add({ ...entry, depth: 0 });
+  function validate(atom, groundOnly = false) {
+    if (!atom || typeof atom.s !== 'string' || !atom.s || typeof atom.p !== 'string' ||
+        !atom.p || variable(atom.p) || typeof atom.o !== 'string' ||
+        (atom.neg !== undefined && typeof atom.neg !== 'boolean')) throw new SyntaxError('Invalid signed atom.');
+    if (groundOnly && (variable(atom.s) || variable(atom.o))) throw new SyntaxError('Expected a ground atom.');
+  }
 
-    // A join is complete when the last of its premises leaves the queue. Keeping
-    // the first proof per signed atom makes recursion terminate, even on cycles.
-    for (const proof of queue) {
-      const p = polarity(proof.atom);
-      if (!seen.has(p)) seen.set(p, []);
-      seen.get(p).push(proof);
-      for (const { rule, index } of triggers.get(p) ?? []) {
-        const start = unify(rule.if[index], proof.atom);
-        if (!start) continue;
-        const parents = [];
-        function join(i, env) {
-          if (++work > 100000) limit();
-          if (i === rule.if.length) {
-            const depth = 1 + Math.max(...parents.map(f => f.depth));
-            add({ kind: 'inference', atom: ground(rule.then, env), parents: [...parents, rule], depth });
-            return;
-          }
-          if (i === index) {
-            parents[i] = proof;
-            return join(i + 1, env);
-          }
-          for (const f of seen.get(polarity(rule.if[i])) ?? []) {
-            if (++work > 100000) limit();
-            const next = unify(rule.if[i], f.atom, env);
-            if (next) {
-              parents[i] = f;
-              join(i + 1, next);
+  function append(map, k, value) {
+    if (!map.has(k)) map.set(k, []);
+    map.get(k).push(value);
+  }
+
+  // Index only dequeued facts, so each join is triggered by its last premise.
+  function index() {
+    const predicates = new Map();
+    const exact = new Map();
+    function add(proof) {
+      const a = proof.atom;
+      const p = polarity(a);
+      if (!predicates.has(p)) predicates.set(p, { all: [], s: new Map(), o: new Map() });
+      const bucket = predicates.get(p);
+      bucket.all.push(proof);
+      append(bucket.s, canonical(a.s), proof);
+      append(bucket.o, canonical(a.o), proof);
+      exact.set(key(a), proof);
+    }
+    function candidates(pattern, env) {
+      const bucket = predicates.get(polarity(pattern));
+      if (!bucket) return [];
+      const a = ground(pattern, env);
+      if (variable(a.s)) return variable(a.o) ? bucket.all : bucket.o.get(canonical(a.o)) ?? [];
+      if (variable(a.o)) return bucket.s.get(canonical(a.s)) ?? [];
+      const match = exact.get(key(a));
+      return match ? [match] : [];
+    }
+    return { add, candidates };
+  }
+
+  function saturate(entries, { maxFacts = 800, maxDepth = 80, maxWork = 100000 } = {}) {
+    for (const bound of [maxFacts, maxDepth, maxWork]) {
+      if (!Number.isSafeInteger(bound) || bound < 0) throw new RangeError('Expected a nonnegative integer limit.');
+    }
+    const stats = { work: 0, facts: 0, depth: 0 };
+    const limit = () => { throw new RangeError('This proof got too large. Try fewer facts or more specific rules.'); };
+    const spend = (amount = 1) => { if ((stats.work += amount) > maxWork) limit(); };
+    function match(pattern, fact, env) {
+      // Charge for visiting a candidate, copying bindings and checking both terms.
+      spend(1 + (env?.size ?? 0) + 2);
+      return unify(pattern, fact, env);
+    }
+    const rules = [];
+    const seeds = [];
+    for (const entry of entries) {
+      if (entry.parents || (entry.kind === 'rule' && entry.atom)) throw new SyntaxError('Expected a fact or a rule.');
+      if (entry.kind !== 'rule') {
+        validate(entry.atom, true);
+        seeds.push({ ...entry, depth: 0 });
+        continue;
+      }
+      if (!Array.isArray(entry.if) || !entry.if.length) throw new SyntaxError('Expected at least one rule premise.');
+      const terms = new Set();
+      for (const a of entry.if) {
+        validate(a);
+        terms.add(a.s).add(a.o);
+      }
+      validate(entry.then);
+      for (const t of [entry.then.s, entry.then.o]) {
+        if (variable(t) && !terms.has(t)) throw new SyntaxError('Unbound variable in rule conclusion.');
+      }
+      rules.push(entry);
+    }
+    const triggers = new Map();
+    for (const rule of [...rules, ...axioms]) {
+      rule.if.forEach((a, index) => append(triggers, polarity(a), { rule, index }));
+    }
+
+    function close(excluded) {
+      const facts = new Map();
+      const queue = [];
+      const seen = index();
+      function add(proof) {
+        const k = key(proof.atom);
+        if (facts.has(k) || excluded?.has(k)) return;
+        if (facts.size >= maxFacts || proof.depth > maxDepth) limit();
+        stats.depth = Math.max(stats.depth, proof.depth);
+        facts.set(k, proof);
+        queue.push(proof);
+      }
+      seeds.forEach(add);
+
+      for (const proof of queue) {
+        const matches = triggers.get(polarity(proof.atom));
+        if (!matches) continue;
+        seen.add(proof);
+        for (const { rule, index } of matches) {
+          const start = match(rule.if[index], proof.atom);
+          if (!start) continue;
+          const parents = new Array(rule.if.length);
+          parents[index] = proof;
+          function join(remaining, env) {
+            spend();
+            if (!remaining) {
+              spend(parents.length);
+              const depth = 1 + Math.max(...parents.map(f => f.depth));
+              add({ kind: 'inference', atom: ground(rule.then, env), parents: [...parents, rule], depth });
+              return;
+            }
+            // Join the narrowest bucket next, preserving original premise order
+            // in the proof. A late trigger can bind the end of a long chain.
+            let choices, pos;
+            for (let i = 0; i < rule.if.length; i++) {
+              spend();
+              if (parents[i]) continue;
+              const bucket = seen.candidates(rule.if[i], env);
+              if (!bucket.length) return;
+              if (!choices || bucket.length < choices.length) {
+                choices = bucket;
+                pos = i;
+              }
+            }
+            for (const f of choices) {
+              const next = match(rule.if[pos], f.atom, env);
+              if (!next) continue;
+              parents[pos] = f;
+              join(remaining - 1, next);
+              parents[pos] = undefined;
             }
           }
+          join(rule.if.length - 1, start);
         }
-        join(0, start);
       }
+      return facts;
     }
-    return { facts, rules };
+
+    const facts = close();
+    stats.facts = facts.size;
+    const disputed = new Set();
+    for (const [k, proof] of facts) {
+      if (facts.has(key(opposite(proof.atom)))) disputed.add(k);
+    }
+    // A contradiction may surface after its consequences. Re-derive with
+    // both signs of every disputed atom excluded to recover independent proofs.
+    if (disputed.size) for (const [k, proof] of close(disputed)) facts.set(k, proof);
+    return { facts, rules, stats };
+  }
+
+  function inspect({ facts }, atom) {
+    validate(atom, true);
+    const yes = facts.get(key(atom));
+    const no = facts.get(key(opposite(atom)));
+    if (yes && no) return { status: 'conflict', roots: [yes, no] };
+    if (!yes && !no) return { status: 'unknown', roots: [] };
+    const root = yes ?? no;
+    for (const node of walk([root])) {
+      if (!node.atom) continue;
+      const other = facts.get(key(opposite(node.atom)));
+      if (other) return { status: 'conflict', roots: [root, other] };
+    }
+    return { status: yes ? 'true' : 'false', roots: [root] };
   }
 
   // Offer a testable missing premise, not a guess. Never invent a binding.
@@ -114,16 +216,22 @@ const Logic = (() => {
 
   function walk(roots) {
     const visited = new Set();
-    function visit(node) {
-      if (visited.has(node)) return;
-      for (const p of node.parents ?? []) visit(p);
-      visited.add(node);
+    const pending = roots.slice().reverse();
+    const expanded = new Set();
+    while (pending.length) {
+      const node = pending.at(-1);
+      if (!expanded.has(node) && node.parents?.length) {
+        expanded.add(node);
+        for (let i = node.parents.length - 1; i >= 0; i--) pending.push(node.parents[i]);
+      } else {
+        visited.add(pending.pop());
+      }
     }
-    roots.forEach(visit);
     return [...visited];
   }
 
-  return { key, id, opposite, unify, saturate, gap, walk };
+  const builtinPredicate = p => axioms.some(rule => rule.if.some(a => a.p === p));
+  return { key, id, opposite, unify, saturate, inspect, gap, walk, builtinPredicate };
 })();
 
 if (typeof module !== 'undefined') module.exports = Logic;

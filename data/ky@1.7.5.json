@@ -1,0 +1,47 @@
+{
+  "source": "https://registry.npmjs.org/ky/1.7.5",
+  "retrieved": "2026-12-23T03:22:32.343Z",
+  "digest": "1cf6c3afdca32a900342726ce468b589bfa57d97ea2072a8c2f7fc11b789940f",
+  "claims": [
+    {
+      "atom": {
+        "s": "ky@1.7.5",
+        "p": "version",
+        "o": "1.7.5"
+      },
+      "locator": "/version"
+    },
+    {
+      "atom": {
+        "s": "ky@1.7.5",
+        "p": "unpacked bytes",
+        "o": "157510"
+      },
+      "locator": "/dist/unpackedSize"
+    },
+    {
+      "atom": {
+        "s": "ky@1.7.5",
+        "p": "file count",
+        "o": "63"
+      },
+      "locator": "/dist/fileCount"
+    },
+    {
+      "atom": {
+        "s": "ky@1.7.5",
+        "p": "declared dependencies",
+        "o": "0"
+      },
+      "locator": ""
+    },
+    {
+      "atom": {
+        "s": "ky@1.7.5",
+        "p": "declared license",
+        "o": "MIT"
+      },
+      "locator": "/license"
+    }
+  ]
+}

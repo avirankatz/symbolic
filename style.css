@@ -270,3 +270,54 @@ blockquote, .detail code { font-size: var(--small); color: var(--secondary); mar
   [role=tab][aria-selected=true] { border-bottom: 2px solid Highlight; }
   .edges { color: CanvasText; }
 }
+
+/* Decision lab */
+#lab { width: min(65rem, 95%); max-height: 93dvh; }
+#lab .section-head { padding-bottom: 1rem; border-bottom: 1px solid var(--line); }
+.lab-columns { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 2.25rem; margin-top: 1.5rem; }
+.lab-columns section { min-width: 0; font-size: var(--small); }
+.lab-columns h3 { margin-bottom: .75rem; font-size: 1.1rem; }
+#lab label { font-size: var(--caption); font-weight: 600; display: block; }
+#lab select, #lab input:not([type=checkbox]), #lab textarea {
+  margin: .35rem 0 .5rem; border: 1px solid #cccac2; background: var(--surface);
+  padding: .54rem; border-radius: .55rem; font: inherit; font-weight: normal; width: 100%; min-width: 0;
+}
+#lab textarea { font: .8rem/1.5 var(--code); resize: vertical; }
+#lab input[type=checkbox] { accent-color: var(--accent-strong); margin: 0; }
+#lab .toggle { display: flex; align-items: center; gap: .5rem; border-top: 1px solid var(--line); padding-top: 1.1rem; }
+#lab p { color: var(--secondary); margin: .55rem 0 1rem; }
+#lab .lab-tools, .lab-pair { display: flex; gap: .6rem; flex-wrap: wrap; }
+.lab-pair label { flex: 1 1 8rem; }
+#lab .lab-tools { margin-bottom: .875rem; }
+.lab-tools button { color: var(--accent-strong); padding-inline: .25rem; }
+#compare { background: var(--accent-strong); color: white; padding: .68rem 1.125rem; }
+#report { border-radius: .875rem; padding: 1.35rem; background: var(--paper); align-self: start; }
+#report h3 { font-size: 1.35rem; letter-spacing: -.02em; }
+#report .recommend { color: var(--good); }
+#report .error { color: var(--critical); }
+#report h4 { margin: 1.25rem 0 .5rem; }
+#lab table { width: 100%; font-size: var(--caption); text-align: left; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+#lab th, #lab td { padding: .5rem .6rem; border-bottom: 1px solid var(--line); }
+#report th:first-child, #report td:first-child { padding-left: 0; }
+#report td { text-align: right; }
+#lab #grid input { margin: 0; min-width: 5rem; }
+#grid td, #grid th { padding: .25rem; border: none; }
+#grid button { padding: .2rem; color: var(--warn); }
+#report details { border-top: 1px solid var(--line); padding: .75rem 0; }
+#report summary { cursor: pointer; font-weight: 600; }
+#report details details { margin-left: .4rem; padding: .5rem 0; font-size: var(--caption); }
+#report code { white-space: pre-wrap; font-size: .77rem; }
+#report ul { padding-left: 1rem; }
+#report li { margin: .4rem 0; }
+@media (max-width: 760px) {
+  .lab-columns { display: block; margin-top: 1rem; }
+  #report { padding: 1rem; margin-top: 1rem; }
+  #lab .lab-tools { margin-bottom: .6rem; }
+  #decide { margin-inline-start: auto; }
+  #guide { margin-inline-start: 0; }
+}
+@media (max-width: 500px) {
+  .bar { gap: .25rem; }
+  #decide svg, #reset svg { display: none; }
+  #decide, #reset, #guide { padding: .5rem; font-size: var(--caption); }
+}

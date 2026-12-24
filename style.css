@@ -357,3 +357,29 @@ blockquote, .detail code { font-size: var(--small); color: var(--secondary); mar
   .welcome h3 { font-size: 1.2rem; }
   .welcome > p { font-size: var(--small); }
 }
+
+/* Opt-in online research */
+#research { margin-inline-start: auto; color: var(--accent-strong); }
+#lab #countries { text-transform: uppercase; }
+#indicators > .lab-pair:first-of-type label:first-child { flex-grow: 3; }
+.online-plan h3 { margin-top: .6rem; }
+.online-plan .eyebrow { display: block; }
+.fetch-controls { display: flex; align-items: end; flex-wrap: wrap; gap: .75rem; margin-bottom: 1rem; }
+#lab #request-limit { padding: .64rem; margin-bottom: 0; }
+#lab .record { display: flex; align-items: baseline; gap: .6rem; padding-block: .35rem; font-weight: 500; }
+#lab .record:last-of-type { margin-bottom: .8rem; }
+#report .plain { color: var(--accent-strong); }
+#report code { word-break: break-word; }
+@media(max-width: 860px) {
+  #research { margin-inline-start: 0; }
+}
+@media(max-width: 520px) {
+  #conversation-title { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); }
+  #inspect { margin: 0 auto 0 0; }
+}
+#chat-request { margin-block: .8rem; }
+#chat-request code { padding-block: .1rem; }
+.research-link { color: var(--accent-strong); }
+#report .forecast { margin-bottom: 1rem; }
+#report .forecast th:not(:first-child) { text-align: right; }
+#report .forecast th:first-child { width: 38%; }

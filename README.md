@@ -1,10 +1,32 @@
 # Symbolic
 
-A deterministic reasoning assistant and decision research lab. **Run `npm start`** (requires Python 3) and open `http://127.0.0.1:8000`. No install, API keys, build, model, or internet connection needed. Opening `index.html` directly also works, but browsers may not retain local storage for file URLs. Run `npm test` with Node 20+ for the engine tests.
+A deterministic reasoning assistant and decision research lab. **Run `npm start`** (requires Python 3) and open `http://127.0.0.1:8000`. No installation, API keys or trained models are required. The lab works offline by default. Online evidence is opt-in. Opening `index.html` directly also works, but browsers may not retain local storage for file URLs. Run `npm test` with Node 20+ for the engine tests.
 
 The first visit opens with six editable starters and empty memory. Select one and choose **Run example**, or type your own message. Your conversation and draft save automatically in this browser’s local storage. Reopening the same address replays prompts and removals to rebuild memory and proofs. **Forget** leaves earlier messages intact. **New chat** clears the saved conversation, memory and draft.
 
 For a portable single-file browser version, run `node tools/standalone.js > Symbolic.html`. The research runners and evidence verifier use Node and remain separate.
+
+## Research a question online
+
+Open **Research** for a comparison or paste this into chat as a single prompt.
+
+```text
+Research: FRA, DEU, JPN
+Read: wb population 2023
+Read: owid renewable electricity percent 2023
+```
+
+Click **Review sources** and check the proposed requests. **Fetch evidence** reads the public data. You can inspect the source fields, save selected historical observations to chat and download the response archive for offline replay. After saving, try `Rank all by owid renewable electricity percent 2023`.
+
+The symbolic planner identifies missing measurements, follows model rules, selects a source and recalculates after each request. See the [online guide](docs/online.md) for supported fields, provenance, trust assumptions and the [one-lookup experiment](research/acquisition.md) for results and a failure case.
+
+```sh
+node tools/seek.js examples/electricity.json
+node tools/seek.js examples/electricity.json --online --budget 2 --save evidence.json
+node tools/seek.js examples/electricity.json --replay evidence.json --json
+```
+
+To try planning several requests ahead, select **Research · Which source first?** in the decision lab and click **Preview sources**. Compare the forecasts with limits of one and two. The probabilities and integration costs in this example are illustrative assumptions. See [finite forecasts](docs/online.md#planning-several-requests-ahead) for how the engine isolates simulations from actual evidence.
 
 ## Try the reasoning tools
 
@@ -65,7 +87,7 @@ node tools/decide.js examples/localization.json --historical --evidence data/cld
 node tools/decide.js examples/packages.json --historical --evidence data/ky@1.7.5.snapshot data/ky@1.7.5.json --evidence data/node-fetch@3.3.2.snapshot data/node-fetch@3.3.2.json
 ```
 
-Run `npm run research:reasoning` for just the investigation, induction, planning and preference experiments. The last two commands deliberately replay archived data at retrieval time. Omit `--historical` for the 30-day freshness check. Only the explicit acquisition CLI contacts publishers. The browser keeps its original network restrictions.
+Run `npm run research:reasoning` for just the investigation, induction, planning and preference experiments. The last two commands deliberately replay archived data at retrieval time. Omit `--historical` for the 30-day freshness check. These offline experiments make no requests. The separate Research control and explicitly online commands can contact the supported publishers.
 
 - [Research question, experiments and failures](research/README.md) and [real-data coverage study](research/coverage.md)
 - [Decision language and formal semantics](docs/decisions.md) and [signed logic](docs/logic.md)

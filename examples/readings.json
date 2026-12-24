@@ -1,0 +1,9 @@
+{
+  "title": "Population, GDP and electricity in 2023",
+  "readings": [
+    ["CAN", "wb population 2023"],
+    ["CAN", "wb gdp current usd 2023"],
+    ["CAN", "owid electricity generation twh 2023"],
+    ["CAN", "owid renewable electricity percent 2023"]
+  ]
+}

@@ -6,6 +6,7 @@
     "research": "node research/challenge.js 29173 512 && node research/challenge.js 936818109 2000 && node research/corruption.js && node research/coverage.js && npm run research:reasoning",
     "research:reasoning": "node research/inquiry.js && node research/induction.js && node research/planning.js && node research/preferences.js",
     "decide": "node tools/decide.js",
+    "seek": "node tools/seek.js",
     "start": "python3 -m http.server --bind 127.0.0.1 8000"
   }
 }

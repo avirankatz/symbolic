@@ -6,6 +6,10 @@ contingent policies and the value of further evidence. The **Draft a trade-off
 interview** button in the lab's table editor uses the signs of its weights,
 measurements and limits. Review the draft before sending it in chat.
 
+## Look up evidence
+
+A numeric requirement may refer to a recorded measurement or a supported online field even if it has no weight in the score. If a measurement is missing, **Review sources** previews the public data that could fill it. See [online research](online.md) for the supported predicates and a worked example. Save selected readings and rerun the comparison to use them.
+
 ## Learn a range of priorities
 
 Paste this as one message. All prices and times are fictional.

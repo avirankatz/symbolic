@@ -40,7 +40,27 @@ const Readings = (() => {
       throw new SyntaxError('Use distinct names separated by commas.');
     return names;
   }
+  function research(pairs) {
+    const sources = node ? require('./sources') : Sources;
+    const readings = pairs.filter(([s,p]) => sources.match(s,p) && !['version','declared license'].includes(p));
+    if (readings.length && readings.length <= 250) return {title:'Measurements from chat',readings};
+  }
   function respond(text, chat) {
+    // A chat event describes a request. Only the separate preview control
+    // can start it, so reloading a conversation never contacts a publisher.
+    if (/^research\s*:/i.test(text)) {
+      const [head,...lines] = text.split(/\r?\n/).map(x => x.trim()).filter(Boolean);
+      const subjects = parseNames(head.replace(/^research\s*:/i,''));
+      const fields = lines.map(x => x.match(/^read:\s*(.+)$/i)?.[1].toLowerCase());
+      if (!fields.length || fields.some(x => !x) || fields.length * subjects.length > 250)
+        throw new SyntaxError('List subjects after “Research:” and add one or more “Read:” lines for up to 250 readings.');
+      const pairs = subjects.flatMap(s => fields.map(p => [s,p]));
+      const model = research(pairs);
+      if (model?.readings.length !== pairs.length) throw new SyntaxError('Use a supported measurement for every subject, e.g. “Research: FRA, DEU” with “Read: wb population 2023” on the next line.');
+      return {status:'guide',title:'Ready to check ' + pairs.length + (pairs.length === 1 ? ' reading.' : ' readings.'),
+        body:'Review the sources and request limit before fetching. No data has been sent.',
+        research:model, roots:[], suggestions:[]};
+    }
     const line = text.replace(/[?.]$/, '');
     const single = line.match(/^what(?: is|['’]s) the (population|literacy(?: rate)?|[\p{L} -]+ share) of (.+)$/iu);
     const rank = line.match(/^(?:rank|compare) (.+?) by ([\p{L}][\p{L}\d _-]*?)(?: (ascending|descending))?$/iu);
@@ -77,6 +97,8 @@ const Readings = (() => {
       roots.push(...r.roots);
     }
     if (missing.length > 10) summary.push('Unresolved readings · ' + missing.length);
+    if (roots.some(r => (r.parents ?? [r]).some(n => n.reviewed)))
+      summary.push('Includes historical observations saved from research.');
     if (world && source.regions.size) {
       summary.push('Historical CLDR 47 estimates in memory. Missing shares are unknown.');
       if (all) summary.push('Imported territories with this field · ' +
@@ -88,9 +110,10 @@ const Readings = (() => {
       : !valid.length || missing.length ? 'unknown' : 'found';
     const title = !valid.length ? 'No settled reading for ' + field + '.'
       : missing.length ? 'Partial comparison · ' + field : (all ? 'Recorded ' : '') + field + (names.length > 1 ? ' · ranked' : '');
-    return {status, title, body:summary.join('\n'), roots, pending:{kind:'reading',field},
+    const request = research(missing.filter(r => r.status === 'unknown').map(r => [r.name,field]));
+    return {status, title, ...(request && {research:request}), body:summary.join('\n'), roots, pending:{kind:'reading',field},
       suggestions: importNeeded ? ['Learn world facts v1'] : all ? [] : ['Rank all by ' + field]};
   }
-  return {index, parseNames, respond};
+  return {index, parseNames, research, respond};
 })();
 if (typeof module !== 'undefined') module.exports = Readings;

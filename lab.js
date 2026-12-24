@@ -1,9 +1,10 @@
-// Browser adapter. All three input modes produce the same portable model.
+// Browser adapter for portable decision models and observation queries.
 (() => {
   const lab = byId('lab'), mode = byId('mode'), program = byId('program');
   const report = byId('report'), context = byId('context');
   const budget = byId('budget'), cycling = byId('cycling');
-  let options, measures;
+  let options, measures, request;
+  const evidence = evidencePanel({ lab, report, render, details, error });
 
   function row(table, ...values) {
     const tr = table.insertRow();
@@ -21,6 +22,7 @@
     return input;
   }
   function changed() {
+    evidence.cancel();
     report.replaceChildren(el('p', '', 'Evaluate again to see the effect of your edits.'));
   }
   function grid() {
@@ -67,6 +69,9 @@
   };
 
   function build() {
+    if (mode.value === 'forecast') return Decision.parse(forecastExample);
+    if (mode.value === 'request') return request;
+    if (mode.value === 'indicators') return evidence.model();
     if (mode.value === 'custom') return Decision.parse(program.value);
     if (mode.value === 'sample') {
       const model = Decision.parse(commuteExample);
@@ -108,6 +113,8 @@
       node.parents?.forEach(visit);
       const source = node.parents ? ' ← ' + node.parents.join(', ') : ' · ' + (node.source ?? node.text ?? 'Chat');
       lines.push(id + '  ' + Language.notation(node) + source);
+      if (node.digest) lines.push((node.historical ? 'Saved historical note · ' : '') +
+        (node.locator || 'Whole document') + ' · ' + node.retrieved + ' · SHA-256 ' + node.digest);
     }
     for (const input of item.inputs) {
       lines.push(JSON.stringify(input.query) + ' → ' + (input.value ?? input.status));
@@ -116,7 +123,29 @@
     group.append(el('code', '', lines.join('\n') || 'Constant supplied by the model.'));
     return group;
   }
-  function render(model, answer) {
+  // Display annual measurements in their original units. Never feed
+  // rounded text back to the exact decision evaluator.
+  function reading(label, negate = false) {
+    const { n, d } = DecisionModel.number(label);
+    const negative = negate ? n > 0n : n < 0n;
+    const units = (n < 0n ? -n : n) * 1000n;
+    const rounded = (units + d / 2n) / d;
+    const decimal = String(rounded % 1000n).padStart(3, '0').replace(/0+$/, '');
+    return (units % d ? '≈ ' : '') + (negative ? '−' : '') +
+      (rounded / 1000n).toLocaleString('en-US') + (decimal ? '.' + decimal : '');
+  }
+  function render(model, answer, audit) {
+    if (answer.readings) {
+      report.replaceChildren(el('h3', '', model.title));
+      for (const {s,p,value,status,roots} of answer.readings) {
+        const group = details(s + ' · ' + p + ' · ' + (value === undefined ? status : reading(value)));
+        group.append(el('code', '', p + '\n' + JSON.stringify(roots, null, 2)));
+        report.append(group);
+      }
+      if (audit) evidence.result(audit);
+      return;
+    }
+    const { states } = model.decision ?? model;
     const { status, winners, results, priors, proofs } = answer;
     const immediate = priors.some(p => p.signals.length);
     const title = {
@@ -124,13 +153,17 @@
       incomplete: 'More evidence needed', sensitive: 'The choice depends on the prior',
       infeasible: 'Every option fails a requirement'
     };
-    report.replaceChildren(el('h3', status, title[status]), el('p', '', model.title));
+    report.replaceChildren(el('h3', status, title[status]), el('p', '', answer.title));
     const table = el('table');
-    row(table, 'Expected utility', ...priors.map(p => p.name));
+    const indicators = mode.value === 'indicators';
+    if (indicators) row(table, 'Code', byId('indicator').selectedOptions[0].text);
+    else row(table, 'Expected utility', ...priors.map(p => p.name));
     const issues = new Set();
     for (const r of results) {
       const scores = r.ranges?.map(([lo, hi]) => '[' + lo + ', ' + hi + ']');
-      row(table, r.action + (r.status === 'conditional' ? ' (conditional)' : ''),
+      if (indicators) row(table, r.action,
+        r.expected ? reading(r.expected[0], byId('direction').value === 'min') : r.status);
+      else row(table, r.action + (r.status === 'conditional' ? ' (conditional)' : ''),
         ...(r.expected ?? scores ?? priors.map(() => r.status)));
       for (const state of r.states) {
         for (const term of [...state.checks, ...state.terms ?? []]) {
@@ -145,7 +178,9 @@
     const wrap = el('div', 'scroll');
     wrap.append(table);
     report.append(wrap);
-    if (answer.bounded) report.append(el('p', '', 'Ranges enclose all modeled values. Conditional options may fail a requirement. A winner must beat every possible competitor across the full ranges.'));
+    if (answer.proofs.some(p => p.reviewed)) report.append(el('p', '', 'Includes saved historical readings from chat.'));
+    if (audit) evidence.result(audit);
+    if (answer.bounded) report.append(el('p', '', 'Ranges enclose all modeled values. Conditional options may fail a requirement. The winner or fixed set of tied leaders must beat every outsider across the full ranges.'));
     if (issues.size) {
       const list = el('ul');
       for (const text of issues) list.append(el('li', '', text));
@@ -154,14 +189,14 @@
     for (const p of priors) {
       if (!p.winners.length) continue;
       if (priors.length > 1) report.append(el('h4', '', p.name + ' → ' + p.winners.join(', ')));
-      if (p.evpi !== null && model.states.length > 1) report.append(el('p', '', 'Knowing the state before choosing is worth ' + p.evpi + ' points.'));
+      if (p.evpi !== null && states.length > 1) report.append(el('p', '', 'Knowing the state before choosing is worth ' + p.evpi + ' points.'));
       for (const s of p.signals) {
         report.append(el('h4', '', s.name + ' · net value ' + s.net),
           el('p', '', 'Gain ' + s.gain + ' less cost ' + s.cost + '. ' + s.policy.map(c =>
             c.outcome + ' → ' + c.winners.join(', ')).join(' · ')));
         const policy = details('Updated probabilities');
         for (const c of s.policy) policy.append(el('p', '', c.outcome + ' (' + c.probability + ') · ' +
-          model.states.map((st, i) => st.name + ' ' + c.posterior[i]).join(', ')));
+          states.map((st, i) => st.name + ' ' + c.posterior[i]).join(', ')));
         report.append(policy);
       }
     }
@@ -182,7 +217,7 @@
     };
     const raw = details('Full model and audit record');
     raw.ontoggle = () => {
-      if (raw.open && raw.childElementCount === 1) raw.append(el('code', '', JSON.stringify({ model, answer }, null, 2)));
+      if (raw.open && raw.childElementCount === 1) raw.append(el('code', '', JSON.stringify({ model, answer, audit }, null, 2)));
     };
     report.append(breakdown, raw);
   }
@@ -193,10 +228,16 @@
   function evaluate() {
     try {
       const model = build();
-      render(model, Decision.evaluate(model, { entries: context.checked ? chat.entries : [] }));
+      const entries = context.checked ? chat.entries : [];
+      evidence.preview(model, entries);
     } catch (e) { error(e); }
   }
   function select() {
+    const research = mode.value === 'indicators';
+    byId('indicators').hidden = !research;
+    byId('chat-request').hidden = mode.value !== 'request';
+    byId('forecast-example').hidden = mode.value !== 'forecast';
+    byId('compare').textContent = research || mode.value === 'request' || mode.value === 'forecast' ? 'Preview sources' : 'Evaluate options';
     byId('commute').hidden = mode.value !== 'sample';
     byId('builder').hidden = mode.value !== 'simple';
     byId('custom').hidden = mode.value !== 'custom';
@@ -207,6 +248,21 @@
   mode.onchange = select;
   byId('compare').onclick = () => { evaluate(); report.focus(); };
   byId('close-lab').onclick = () => lab.close();
+  lab.addEventListener('close', evidence.cancel);
+  document.addEventListener('symbolic-research', event => {
+    request = event.detail;
+    byId('chat-mode').hidden = false;
+    mode.value = 'request';
+    byId('chat-request').replaceChildren(el('p', '', 'Measurements requested in chat'),
+      ...request.readings.map(pair => el('code', '', pair.join(' / '))));
+    select();
+    byId('decide').click();
+  });
+  byId('research').onclick = () => {
+    mode.value = 'indicators';
+    select();
+    byId('decide').click();
+  };
   byId('decide').onclick = () => {
     viewer.stop();
     evaluate();
@@ -249,7 +305,8 @@
   byId('save-model').onclick = () => {
     try {
       const model = build();
-      DecisionModel.compile(model);
+      if (model.readings || model.forecast) Online.plan(model);
+      else DecisionModel.compile(model);
       const link = el('a');
       link.href = URL.createObjectURL(new Blob([JSON.stringify(model, null, 2)], { type: 'application/json' }));
       link.download = 'decision.json';
@@ -274,6 +331,10 @@
   };
   function reset() {
     loadId++;
+    evidence.reset();
+    request = undefined;
+    byId('chat-mode').hidden = true;
+    byId('chat-request').replaceChildren();
     mode.value = 'sample';
     budget.value = '6';
     cycling.value = 'Yes';
@@ -284,6 +345,8 @@
     grid();
     select();
   }
+  for (const scenario of Decision.parse(forecastExample).forecast.cases)
+    row(byId('scenarios'), scenario.probability, ...scenario.values.map(String));
   document.addEventListener('symbolic-reset', reset);
   reset();
 })();

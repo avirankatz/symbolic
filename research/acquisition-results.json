@@ -1,0 +1,142 @@
+{
+  "records": [
+    {
+      "spec": "chalk@5.3.0",
+      "unpacked bytes": "43736",
+      "declared dependencies": "0",
+      "digest": "de9e35f96ee8601101f58d5d90200e38f598364c0c5e865e278a28a58ea57ea0",
+      "retrieved": "2026-12-24T07:15:01.912Z"
+    },
+    {
+      "spec": "commander@12.1.0",
+      "unpacked bytes": "186398",
+      "declared dependencies": "0",
+      "digest": "d8ed0d89f11a4edbd52e55623ed846ce23266509f4800ea529daec5b4258b85c",
+      "retrieved": "2026-12-24T07:15:02.270Z"
+    },
+    {
+      "spec": "dotenv@16.4.5",
+      "unpacked bytes": "79078",
+      "declared dependencies": "0",
+      "digest": "3495d203d52d46dbc690c7c1b0b42481d5198a8b5c7927ef38660a2265e5f805",
+      "retrieved": "2026-12-24T07:15:02.537Z"
+    },
+    {
+      "spec": "is-number@7.0.0",
+      "unpacked bytes": "9615",
+      "declared dependencies": "0",
+      "digest": "42288c4971286c252ea16450b0777e67a710a698446faa99e2d8d2344a087c25",
+      "retrieved": "2026-12-24T07:15:02.733Z"
+    },
+    {
+      "spec": "lodash@4.17.21",
+      "unpacked bytes": "1412415",
+      "declared dependencies": "0",
+      "digest": "49938fac33dc7eccdadce7f837a054cc4ae2c6bb965ee547065bf3146b7414b8",
+      "retrieved": "2026-12-24T07:15:03.048Z"
+    },
+    {
+      "spec": "marked@12.0.2",
+      "unpacked bytes": "924459",
+      "declared dependencies": "0",
+      "digest": "28934e9ff54a743cc6af1380aa4405eca9f68eb918c3fb797968b6251d2e3a89",
+      "retrieved": "2026-12-24T07:15:03.339Z"
+    },
+    {
+      "spec": "minimist@1.2.8",
+      "unpacked bytes": "54477",
+      "declared dependencies": "0",
+      "digest": "dc08770ea3dc9e8efb9e3592a1c705ee560f0765d0f6887d54499dafb3a08cb1",
+      "retrieved": "2026-12-24T07:15:03.434Z"
+    },
+    {
+      "spec": "ms@2.1.3",
+      "unpacked bytes": "6721",
+      "declared dependencies": "0",
+      "digest": "9f31c78548e84f877cedb1e0f0652419777d0c036fbb72985da187e2a962b45d",
+      "retrieved": "2026-12-24T07:15:03.493Z"
+    },
+    {
+      "spec": "semver@7.6.3",
+      "unpacked bytes": "95824",
+      "declared dependencies": "0",
+      "digest": "a9c9bf9f4581c31f5e267658d35ec94e88bc3896c84ea51f933bfe0fb4d8b4af",
+      "retrieved": "2026-12-24T07:15:03.762Z"
+    },
+    {
+      "spec": "yargs@17.7.2",
+      "unpacked bytes": "292421",
+      "declared dependencies": "7",
+      "digest": "879e3a00488fa43569f452c7854cb4851f36bbcf4d74be60407edd8074c5d37c",
+      "retrieved": "2026-12-24T07:15:03.821Z"
+    }
+  ],
+  "rows": [
+    {
+      "hidden": "declared dependencies",
+      "weight": 256,
+      "already": 41,
+      "open": 4,
+      "chosen": 4,
+      "other": 0,
+      "either": 4,
+      "wrong": 0,
+      "randomExpected": 2
+    },
+    {
+      "hidden": "declared dependencies",
+      "weight": 2048,
+      "already": 22,
+      "open": 23,
+      "chosen": 23,
+      "other": 1,
+      "either": 23,
+      "wrong": 0,
+      "randomExpected": 12
+    },
+    {
+      "hidden": "declared dependencies",
+      "weight": 16384,
+      "already": 0,
+      "open": 45,
+      "chosen": 45,
+      "other": 0,
+      "either": 45,
+      "wrong": 0,
+      "randomExpected": 22.5
+    },
+    {
+      "hidden": "unpacked bytes",
+      "weight": 256,
+      "already": 0,
+      "open": 45,
+      "chosen": 0,
+      "other": 0,
+      "either": 0,
+      "wrong": 0,
+      "randomExpected": 0
+    },
+    {
+      "hidden": "unpacked bytes",
+      "weight": 2048,
+      "already": 0,
+      "open": 45,
+      "chosen": 2,
+      "other": 0,
+      "either": 2,
+      "wrong": 0,
+      "randomExpected": 1
+    },
+    {
+      "hidden": "unpacked bytes",
+      "weight": 16384,
+      "already": 0,
+      "open": 45,
+      "chosen": 6,
+      "other": 0,
+      "either": 6,
+      "wrong": 0,
+      "randomExpected": 3
+    }
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "title": "Lowest electricity generation intensity in 2023 among economies with at least 50 million people",
+  "actions": ["FRA", "CAN", "DEU", "JPN"],
+  "states": [{"name": "Reported 2023 values"}],
+  "priors": [{"name": "Points", "probabilities": [1]}],
+  "require": [
+    {"name": "At least 50 million people", "test": [">=", ["value", "$action", "wb population 2023"], 50000000]}
+  ],
+  "utility": [
+    {"name": "Minus one point per g CO2e per kWh", "value": ["-", 0, ["value", "$action", "owid electricity gco2e per kwh 2023"]]}
+  ]
+}

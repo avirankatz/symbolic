@@ -319,6 +319,37 @@ const Symbolic = (() => {
       }
     }
 
+    // Separate input channel for reviewed data. The record can never
+    // submit a prompt, rule, negation or assumption to the language parser.
+    remember(records) {
+      const source = node ? require('./sources') : Sources;
+      const known = new Set(this.entries.map(id));
+      const added = source.notes(records).filter(e => !known.has(id(e)) && known.add(id(e)));
+      const next = [...this.entries, ...added];
+      if (next.length > 2000) throw new RangeError('Memory holds 2,000 facts and rules. Remove an entry first.');
+      const db = added.length ? saturate(next) : this.db;
+      const answer = learned(this.db, db, added, false);
+      if (answer.status === 'learned') {
+        const fields = new Set(added.map(e => e.atom.p).filter(p => !['version','declared license'].includes(p)));
+        const readings = (node ? require('./readings') : Readings).index(db);
+        const conflicts = added.filter(({atom}) => fields.has(atom.p) && readings.lookup(atom.s, atom.p).status === 'conflict');
+        answer.title = 'Saved ' + number(added.length, 'observation') + '.';
+        answer.body = 'These are historical readings. Inspect a proof for the source and retrieval date.';
+        if (conflicts.length) {
+          answer.status = 'conflict';
+          answer.body += ' Conflicting readings remain in memory. Numeric comparisons will flag them.';
+        }
+        answer.suggestions = [...fields].slice(0, 3).map(p => 'Rank all by ' + p);
+        answer.roots = added;
+      }
+      this.clearContext();
+      this.focus = null;
+      this.entries = next;
+      this.db = db;
+      this.last = answer;
+      return answer;
+    }
+
     forget(entry) {
       const next = this.entries.filter(e => e !== entry);
       this.db = saturate(next);

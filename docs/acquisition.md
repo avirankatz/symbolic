@@ -1,6 +1,6 @@
 # Inspectable online evidence
 
-The acquisition tool reads structured reports from two publishers. Its only network operation is an explicit `fetch`. A snapshot retains the source response. A pack holds the extracted claims and a pointer back to each field. The decision engine can check that the pack reproduces the snapshot before using those claims.
+For automatic source selection, browser research and the annual World Bank and Our World in Data tables, see the [online evidence guide](online.md). The lower-level acquisition tool can inspect a whole source at a time. Its only network operation is an explicit `fetch`. A snapshot retains the source response. A pack holds the extracted claims and a pointer back to each field. The decision engine can check that the pack reproduces the snapshot before using those claims.
 
 ## Replay the research data offline
 
@@ -32,7 +32,7 @@ node tools/acquire.js export ky-refresh.snapshot APPROVAL ky-refresh.json
 node tools/acquire.js verify ky-refresh.snapshot ky-refresh.json
 ```
 
-The approval value binds the export to the exact reviewed pack, including the response digest. It does not authenticate a reviewer. The tool refuses to overwrite existing files. For the bulk dataset use `cldr-47` in place of `ky@1.7.5` and give the snapshots and pack distinct paths. Neither operation submits chat context or installs a package. A registry request does reveal the selected name and version to the service. On networks requiring an environment proxy, use a Node version supporting `http.setGlobalProxyFromEnv` or configure the runtime's proxy support.
+The approval value binds the export to the exact reviewed pack, including the response digest. It does not authenticate a reviewer. The tool refuses to overwrite existing files. For a whole annual table use `wb-population`, `wb-gdp` or `owid-energy`. For the CLDR dataset use `cldr-47` in place of `ky@1.7.5` and give the snapshots and pack distinct paths. Neither operation submits chat context or installs a package. A registry request does reveal the selected name and version to the service. On networks requiring an environment proxy, use a Node version supporting `http.setGlobalProxyFromEnv` or configure the runtime's proxy support.
 
 ## Exactly what was learned
 
@@ -62,7 +62,7 @@ When `dependencies` is absent, zero keys are declared in that field and the empt
 
 ## Trust and failure boundaries
 
-- Only fixed HTTPS endpoints are supported. The client checks status, final URL, media type, UTF-8, a 20-second deadline and a 1 MiB decoded response limit. It rejects redirects and duplicate JSON keys. Projected integers must be positive decimal integers within JavaScript's safe range. CLDR percentages retain canonical decimal strings between 0 and 100.
+- Only fixed HTTPS endpoints are supported. The client checks status, final URL, media type, UTF-8, a 20-second deadline and a 1 MiB decoded response limit for CLDR, World Bank and npm or 12 MiB for OWID. It rejects redirects and duplicate JSON keys. Manifest counts must be positive decimal integers within JavaScript’s safe range. CLDR percentages retain canonical decimal strings between 0 and 100.
 - The tool accepts retrieval times up to 30 days old and rejects future or invalid timestamps. This policy is an experiment parameter. It bounds time since retrieval only. It cannot certify source publication time or detect a stale upstream cache.
 - The digest covers the exact UTF-8 response body returned by Fetch after HTTP content decoding. Against an independently trusted snapshot, it detects changed bytes. An attacker able to replace a local npm snapshot, its metadata and the pack together could forge a consistent pair. Keep trusted snapshots separately or acquire again from the publisher when provenance matters.
 - Adapters validate field types and scope. Accuracy still depends on the original report. The CLDR release was pinned after retrieval from the official repository. The npm registry reports publisher and package metadata. These are different facts from different domains, with no independent corroboration implied.

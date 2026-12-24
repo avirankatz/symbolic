@@ -63,23 +63,27 @@ const Advisor = (() => {
     return {names,measures,requirements,profile,wholeOnly};
   }
 
-  function constraint(line, measures, source, supplied) {
+  function constraint(line, measures, source, supplied, names) {
     const match = line.match(/^(.+?)\s*(<=|>=|<|>|=)\s*(.+)$/);
     if (match) {
-      const index = measures.findIndex(d => d.name === low(match[1]));
-      check(index >= 0, 'A limit must name one of your measures.');
+      const field = low(match[1].trim());
+      check(/^[\p{L}][\p{L}\d _-]{0,79}$/u.test(field), 'Use a measure name before a numeric limit.');
+      const index = measures.findIndex(d => d.name === field);
+      check(index >= 0 || source.names(field).length || readings.research(names.map(s => [s,field])), 'A limit must name one of your measures or a recorded field.');
       const test = match[2], right = match[3];
-      const id = JSON.stringify(['limit',low(right)]);
+      const id = JSON.stringify(['threshold',low(right),null]);
       const raw = supplied.get(id);
       const threshold = raw ? {value:number(raw),roots:[{kind:'assumption',text:right + ' = ' + raw}]}
         : /^my /i.test(right) ? source.lookup('your ' + right.slice(3),'is')
         : {value:number(right),roots:[]};
-      return (_, cells) => {
-        const actual = cells[index];
+      return (name, cells) => {
+        // A field can constrain feasibility without entering the utility.
+        const actual = cells[index] ?? measurement(name, field, '?', source, supplied);
         const roots = [...actual.roots, ...threshold.roots];
         if (!threshold.value) return {status:threshold.status,roots,
           gap:threshold.status === 'unknown' ? {id,what:right} : null};
-        if (!actual.value) return {status:actual.status, roots};
+        if (!actual.value) return {status:actual.status, roots,
+          gap:index < 0 && actual.status === 'unknown' ? {id:actual.id,what:name + ' · ' + field,slot:[name,field]} : null};
         const c = compare(actual.value,threshold.value);
         return {status:String({'<':c<0n,'>':c>0n,'=':!c,'<=':c<=0n,'>=':c>=0n}[test]),roots};
       };
@@ -95,18 +99,20 @@ const Advisor = (() => {
     };
   }
 
+  function measurement(name, field, original, source, supplied) {
+    const id = JSON.stringify([name,field]);
+    const raw = supplied.get(id) ?? original;
+    if (raw === '?') return {...source.lookup(name,field),id};
+    return {id, value:number(raw),roots:[{kind:'number',text:name + ' · ' + field + ' = ' + raw}]};
+  }
+
   function prepare(text, chat, supplied) {
     const {names,measures,requirements,profile,wholeOnly} = parse(text);
     const source = readings.index(chat.db);
-    const constraints = requirements.map(line => constraint(line,measures,source,supplied));
+    const constraints = requirements.map(line => constraint(line,measures,source,supplied,names));
     const viable = [], issues = [], roots = [], excluded = [], gaps = [];
     for (const [i,name] of names.entries()) {
-      const cells = measures.map(d => {
-        const id = JSON.stringify([name,d.name]);
-        const raw = supplied.get(id) ?? d.values?.[i] ?? '?';
-        if (raw === '?') return {...source.lookup(name,d.name),id};
-        return {id, value:number(raw),roots:[{kind:'number',text:name + ' · ' + d.name + ' = ' + raw}]};
-      });
+      const cells = measures.map(d => measurement(name,d.name,d.values?.[i] ?? '?',source,supplied));
       const tests = constraints.map(c => c(name,cells,chat.db));
       const failed = tests.findIndex(t => t.status === 'false');
       if (failed >= 0) excluded.push(name + ' fails “' + requirements[failed] + '”.');
@@ -115,7 +121,7 @@ const Advisor = (() => {
           if (cell.value) continue;
           const what = name + ' · ' + measures[j].name;
           issues.push({what,status:cell.status});
-          if (cell.status === 'unknown') gaps.push({id:cell.id,what});
+          if (cell.status === 'unknown') gaps.push({id:cell.id,what,slot:[name,measures[j].name]});
         }
         tests.forEach((t,k) => {
           if (t.status !== 'true') issues.push({what:name + ' · ' + requirements[k],status:t.status,goal:t.goal});
@@ -222,6 +228,7 @@ const Advisor = (() => {
     const {viable,issues,gaps,roots,excluded,profile} = data;
     const base = {roots,suggestions:[],temporary:true};
     const lines = [...excluded];
+    if (logic.walk(roots).some(r => r.reviewed)) lines.push('Includes historical observations saved from research.');
     if (state.assumptions.length) {
       lines.push('Assumed here · ' + state.assumptions.map(e => language.say(e.atom)).join('. ') + '.');
       base.pending = state;
@@ -229,6 +236,8 @@ const Advisor = (() => {
     }
     if (state.supplied.size) lines.push('Extra readings apply to this comparison only.');
     if (issues.length) {
+      const request = readings.research(gaps.filter(g => g.slot).map(g => g.slot));
+      if (request) base.research = request;
       lines.push(...issues.map(t => t.what + ' · ' + t.status));
       const missing = issues.find(t => t.goal && t.status === 'unknown');
       if (missing && state.assumptions.length < 12) {

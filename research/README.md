@@ -12,6 +12,7 @@ We began with three narrower questions. A [second round](#4-can-the-same-symboli
 | Question | What we observed | What we still had to supply |
 |---|---|---|
 | Can an unfamiliar decision be encoded without extending the solver? | A separately authored recorder rental model worked against the stated interface. The same engine also handled commuting, package metadata and language coverage. | Alternatives, states, vocabulary, consequences, constraints and utility |
+| Can the system choose evidence online? | The [one-request study](acquisition.md) settled 80 of 207 open comparisons versus 40.5 expected from uniform choice. | Source mappings, artificial bounds, and 127 unresolved cases even with hindsight |
 | Can it grow beyond hand-entered chat knowledge? | Two [structured adapters](../docs/acquisition.md) extracted 2,048 versioned claims. One [coverage experiment](coverage.md) reused the same model over 32,896 pairs. | Source selection, schema mapping, review and the assumption that an observation applies to the user |
 | Can we get more answers without making up facts? | General interval arithmetic increased settled comparisons from 496 to 3,257. It still left 29,639 unresolved. | Defensible bounds and an objective for which those bounds are informative |
 

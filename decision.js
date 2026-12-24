@@ -221,8 +221,17 @@ const Decision = (() => {
   function dominates(results, i) {
     const possible = results.filter(r => r.status !== 'excluded');
     const score = (r, side) => number(r.ranges ? r.ranges[i][side] : r.expected[i]);
-    return possible.filter(a => a.status === 'eligible' &&
+    const strict = possible.filter(a => a.status === 'eligible' &&
       possible.every(b => a === b || compare(score(a, 0), score(b, 1)) > 0n)).map(r => r.action);
+    if (strict.length) return strict;
+    // Exact leaders can tie even while an outsider's score is unknown.
+    // Certify the entire tied set only if no outsider can even join it.
+    const exact = possible.filter(r => r.expected);
+    if (exact.length < 2) return [];
+    const top = best(exact.map(r => score(r,0)));
+    const tied = exact.filter(r => !compare(score(r,0),top));
+    return tied.length > 1 && possible.every(r => tied.includes(r) || compare(score(r,1),top) < 0n)
+      ? tied.map(r => r.action) : [];
   }
 
   function optimum(actions, scores) {
@@ -329,7 +338,7 @@ const Decision = (() => {
       return report;
     });
     const winners = program.actions.filter(a => priors.every(p => p.winners.includes(a)));
-    const status = incomplete ? 'incomplete' : bounded ? (winners.length ? 'recommend' : 'incomplete')
+    const status = incomplete ? 'incomplete' : bounded ? (winners.length > 1 ? 'tie' : winners.length ? 'recommend' : 'incomplete')
       : !eligible.length ? 'infeasible'
       : !winners.length ? 'sensitive' : winners.length > 1 ? 'tie' : 'recommend';
     const sensitivity = status === 'recommend' && !bounded ? stability(winners[0], eligible, program) : [];

@@ -37,6 +37,7 @@ function save(reset = false) {
 }
 
 const examples = [
+  ['Research public data without sending chat text', 'Research: FRA, DEU, JPN\nRead: wb population 2023\nRead: owid renewable electricity percent 2023'],
   ...Advisor.examples, ...Planner.examples, ...Induction.examples, ...Inquiry.examples,
   ['Compare imported estimates', 'Compare France and Canada by French share'],
   ['Rank imported estimates', 'Rank all by population'],
@@ -103,6 +104,8 @@ function inspect(item, heading) {
   const detail = el('div', 'detail');
   detail.append(el('h3', '', label(item)), el('code', '', Language.notation(item)));
   if (item.hypothetical) detail.append(el('p', '', 'An unproven rule used only for this prediction.'));
+  if (item.reviewed) detail.append(el('p', '', 'Reviewed historical observation · ' + item.retrieved),
+    el('code', '', (item.locator || 'Whole document') + ' · SHA-256 ' + item.digest));
   if (item.source) detail.append(el('p', '', `From “${item.source}”.`));
   if (item.parents) {
     detail.append(el('h3', '', 'Depends on'));
@@ -359,12 +362,19 @@ function send(text, example = false) {
   appendTurn({ text, answer, example }, true);
   if (!example) input.focus({ preventScroll: true });
 }
-function appendTurn({ text, answer, example }, latest) {
+function rememberEvidence(records) {
+  const answer = chat.remember(records);
+  events.push({ records });
+  save();
+  appendTurn({ records, answer }, true);
+}
+function appendTurn({ text, answer, example, records }, latest) {
   messages.querySelector('.welcome')?.remove();
   const turn = el('article', 'turn');
   const user = el('div', 'user');
   const meta = el('div', 'user-meta', example ? 'Example prompt' : 'You');
-  meta.append(button('Reuse prompt', 'icon', () => insert(text), 'edit'));
+  if (records) text = 'Save reviewed evidence · ' + [...new Set(records.map(r => r.spec))].join(', ');
+  else meta.append(button('Reuse prompt', 'icon', () => insert(text), 'edit'));
   user.append(meta, el('p', 'bubble', text));
   const reply = el('div', 'reply');
   const author = el('div', 'author', 'Symbolic');
@@ -381,6 +391,8 @@ function appendTurn({ text, answer, example }, latest) {
     trace.title = 'View reasoning for this answer';
     metaBar.append(trace);
   }
+  if (answer.research) metaBar.append(button('Review sources', 'plain research-link',
+    () => document.dispatchEvent(new CustomEvent('symbolic-research', { detail: answer.research })), 'globe'));
   metaBar.append(copyAnswer(answer));
   reply.append(author, el('h3', '', answer.title), el('p', 'explanation', answer.body));
   if (answer.certificate) reply.append(audit(answer.certificate));

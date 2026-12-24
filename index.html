@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src https://raw.githubusercontent.com https://registry.npmjs.org; base-uri 'none'; form-action 'none'">
   <title>Symbolic — Reasoning playground</title>
   <link rel="icon" href="mark.svg" type="image/svg+xml">
   <link rel="stylesheet" href="style.css">
@@ -14,6 +14,10 @@
   <script src="world.js" defer></script>
   <script src="model.js" defer></script>
   <script src="decision.js" defer></script>
+  <script src="indicators.js" defer></script>
+  <script src="sources.js" defer></script>
+  <script src="lookahead.js" defer></script>
+  <script src="online.js" defer></script>
   <script src="readings.js" defer></script>
   <script src="tradeoffs.js" defer></script>
   <script src="inquiry.js" defer></script>
@@ -25,11 +29,14 @@
   <script src="proof.js" defer></script>
   <script src="session.js" defer></script>
   <script src="examples/commute.js" defer></script>
+  <script src="examples/forecast.js" defer></script>
   <script src="app.js" defer></script>
+  <script src="evidence-ui.js" defer></script>
   <script src="lab.js" defer></script>
 </head>
 <body>
   <svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></symbol>
     <symbol id="book" viewBox="0 0 24 24"><path d="M12 6c-3-2-6-2.5-10-1.5V19c4-1 7-.5 10 1.5 3-2 6-2.5 10-1.5V4.5C18 3.5 15 4 12 6Zm0 0v14.5"/></symbol>
     <symbol id="plus" viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></symbol>
     <symbol id="examples" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.6"/><rect x="14" y="3" width="7" height="7" rx="1.6"/><rect x="3" y="14" width="7" height="7" rx="1.6"/><rect x="14" y="14" width="7" height="7" rx="1.6"/></symbol>
@@ -72,6 +79,7 @@
       <div class="section-head">
         <h2 id="conversation-title">Conversation</h2>
         <button class="plain mobile" id="inspect" aria-label="Open reasoning and memory"><svg aria-hidden="true"><use href="#branch"/></svg></button>
+        <button id="research" class="plain"><svg aria-hidden="true"><use href="#globe"/></svg>Research</button>
         <button id="open-examples" class="plain"><svg aria-hidden="true"><use href="#examples"/></svg>Examples<svg aria-hidden="true"><use href="#down"/></svg></button>
       </div>
       <div class="scroll" id="messages" role="log" aria-label="Conversation" aria-live="polite" tabindex="0"></div>
@@ -133,6 +141,8 @@
     <p>Use “Investigate: Can Ada enter?” to look through rules in memory for missing evidence. Replies to the investigation are temporary.</p>
     <h3>Discover and challenge a rule</h3>
     <p>Try Discover in Examples. Supply at least two positive examples and one explicit negative. Use “Predict: Ren is a pilot. Can Ren enter?” to run the candidates separately. Test: yes and Test: no simulate labels for the proposed case. Check every hypothesis before explicitly teaching a rule.</p>
+    <h3>Research a question online</h3>
+    <p>Open <strong>Research</strong> to compare annual indicators. Preview the sources and set a request limit. Only <strong>Fetch evidence</strong> contacts publishers. After checking the claims you can save selected historical observations and use them in chat. Try “Rank all by wb population 2023”.</p>
     <h3>Compare recorded values</h3>
     <p>Send “Learn world facts v1” and try “Rank all by population” or “Compare France and Canada by French share”. Ranks cover only available observations.</p>
     <h3>Have a conversation</h3>
@@ -158,7 +168,7 @@
     <h3>Know the limits</h3>
     <p>Missing evidence is unknown, not false. Conflicting evidence stays visible. Inferences depend on your premises, not on whether they’re true in the world. Check the interpretation in Memory, especially for unusual words.</p>
     <p>Built-in rules cover strict containment (“in”), before/after, and comparisons of age, height, weight, size and speed. Arithmetic supports parentheses, decimals and + − × ÷ ^.</p>
-    <p>Everything runs locally, without model calls. This browser automatically saves your conversation, memory and draft. Use New chat to clear them.</p>
+    <p>Reasoning runs locally, without model calls. This browser automatically saves your conversation, memory and draft. Use New chat to clear them.</p>
   </template>
   <dialog id="lab" aria-labelledby="lab-title">
     <div class="section-head">
@@ -170,6 +180,9 @@
         <label for="mode">Decision model</label>
         <select id="mode">
           <option value="sample">Example · A rainy commute</option>
+          <option id="chat-mode" value="request" hidden>Research · Request from chat</option>
+          <option value="indicators">Research · World indicators</option>
+          <option value="forecast">Research · Which source first?</option>
           <option value="simple">Compare your own options</option>
           <option value="custom">Edit or load JSON</option>
         </select>
@@ -180,6 +193,30 @@
             <label>Do you like cycling?<select id="cycling"><option>Yes</option><option>No</option><option>Unknown</option></select></label>
           </div>
           <p>To use your chat instead, clear the budget, select Unknown and enable memory. Try teaching “My budget is 6. I like cycling.”</p>
+        </div>
+        <div id="forecast-example" hidden>
+          <p>Which versioned package has the lower cost? Give one point of cost per file and add 20 points for integrating node-fetch. Assume each package has 1 to 100 files.</p>
+          <p>These invented forecasts let you test the search policy. The engine can use only actual observations and the stated bounds to settle the comparison.</p>
+          <table>
+            <thead><tr><th>Chance</th><th>ky files</th><th>node-fetch files</th></tr></thead>
+            <tbody id="scenarios"></tbody>
+          </table>
+          <p>Preview the sources. Change the request limit from two to one and compare the forecasts. A real retrieval can disprove them.</p>
+        </div>
+        <div id="chat-request" hidden></div>
+        <div id="indicators" hidden>
+          <p>Look up or compare annual values. Use three-letter codes such as FRA for France, CAN for Canada or JPN for Japan.</p>
+          <div class="lab-pair">
+            <label>Economy codes<input id="countries" maxlength="180" value="FRA, CAN, DEU, JPN"></label>
+            <label>Observation year<input id="year" inputmode="numeric" value="2023"></label>
+          </div>
+          <label>Indicator<select id="indicator"></select></label>
+          <label>Goal<select id="direction"><option value="min">Prefer lower values</option><option value="max">Prefer higher values</option><option value="read">Look up facts only</option></select></label>
+          <label id="filter-label">Requirement<select id="condition"><option value="">No requirement</option></select></label>
+          <div class="lab-pair" id="threshold">
+            <label>Condition<select id="operator"><option value=">=">At least</option><option value="&lt;=">At most</option></select></label>
+            <label>Value<input id="limit-value" inputmode="decimal" value="50000000"></label>
+          </div>
         </div>
         <div id="builder" hidden>
           <p>Give each measure a weight in points per unit. Use negative weights for costs. Set optional hard limits. Leave a value blank to look it up in memory.</p>
@@ -195,14 +232,14 @@
           <label for="program">Model JSON</label>
           <textarea id="program" rows="12" spellcheck="false"></textarea>
           <label>Load a local model<input type="file" id="load-model" accept=".json"></label>
-          <p>Use integers or quote exact decimals and fractions. Online evidence packs require the command-line verifier.</p>
+          <p>Use integers or quote exact decimals and fractions. Evaluate to see which missing fields have an online source.</p>
         </div>
         <div id="model-tools" class="lab-tools">
           <button class="plain" id="edit-model">Edit as JSON</button>
           <button class="plain" id="save-model">Download model</button>
         </div>
-        <label class="toggle"><input type="checkbox" id="context"> Include current chat memory</label>
-        <p>Local experiment only. Your chat stays unchanged. Downloads exclude chat memory. Unsaved edits reset on reload or New chat.</p>
+        <label class="toggle"><input type="checkbox" id="context"> Include chat memory and saved historical readings</label>
+        <p>Evaluation stays local. Models exclude chat memory. Reloading or starting a new chat clears unsaved edits.</p>
         <button id="compare">Evaluate options</button>
       </section>
       <section id="report" aria-label="Decision results" tabindex="-1"></section>

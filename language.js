@@ -83,7 +83,9 @@ const Language = (() => {
     }
     if (rule && variable(o)) o = variable(o);
     else if (o) {
-      term(o);
+      // A numeric complement can be used by comparisons. Keep its spelling
+      // for ordinary signed logic, which treats numbers as literal terms.
+      if (!/^-?(?:\d+(?:[.]\d+|\/\d+)?|[.]\d+)$/.test(o)) term(o);
       if (/^(the |an? )/i.test(o) || p === 'can') o = o.toLowerCase();
     }
     return { s, p, o, neg };
@@ -371,7 +373,7 @@ const Language = (() => {
       .replace(/\b(what|who|where|how|he|she|it|that)'s /gi, '$1 is ')
       .replace(/\bthey're /gi, 'they are ').replace(/\bI've got /gi, 'I have ')
       .replace(/\b(?:cannot|can't)\b/gi, 'can not').replace(/\b(is|are|does|do)n't\b/gi, '$1 not');
-    const parts = text.match(/[^.!?;\n]+[.!?;]?/g)?.filter(s => s.trim()) ?? [];
+    const parts = text.match(/(?:[^.!?;\n]|\.(?=\d))+[.!?;]?/g)?.filter(s => s.trim()) ?? [];
     if (!parts.length || parts.length > 32) fail('Write between one and 32 short sentences at a time.');
     let focus = previous, query, temporary = false;
     const entries = [];

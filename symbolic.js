@@ -11,6 +11,15 @@ const Symbolic = (() => {
       ...language.parse(line).entries[0], source: 'Unicode CLDR 47 ' + pointer, world: true
     })) };
   }
+  const advisor = node ? require('./advisor') : Advisor;
+  const solvers = [
+    advisor,
+    node ? require('./inquiry') : Inquiry,
+    node ? require('./induction') : Induction,
+    node ? require('./prediction') : Prediction,
+    node ? require('./planner') : Planner,
+    node ? require('./readings') : Readings
+  ];
   const math = node ? require('./arithmetic') : calculate;
   const list = new Intl.ListFormat('en');
 
@@ -223,6 +232,20 @@ const Symbolic = (() => {
         const text = input.trim();
         if (!text || text.length > 1500) throw new SyntaxError('Write a message of 1 to 1,500 characters.');
 
+        // Experiments may use memory, but cannot write to it. Only an explicit
+        // save follows the normal de-duplication and atomic commit path below.
+        for (const solver of solvers) {
+          const result = solver.respond(text, this);
+          if (!result) continue;
+          this.clearContext();
+          this.pending = result.pending;
+          if (result.pending?.kind === 'discovery' && !result.counts) {
+            result.body += '\nTry “Predict:” with temporary facts and a question to compare the candidates.';
+          }
+          this.last = result;
+          return result;
+        }
+
         const calc = math(text);
         if (calc) {
           this.clearContext();
@@ -231,15 +254,17 @@ const Symbolic = (() => {
           return answer;
         }
         const importing = /^learn world facts v1[.]?$/i.test(text);
-        const turn = importing ? worldTurn() : dialogue.read(text, this);
+        const saving = advisor.save(text, this);
+        const turn = importing ? worldTurn() : saving ?? dialogue.read(text, this);
         if (turn.reply) {
           this.pending = turn.reply.pending;
           return turn.reply;
         }
         const { entries, query, focus, temporary = false } = turn;
         if (query?.type === 'why') {
-          this.pending = null;
+          if (!this.last?.pending || this.last.pending.kind === 'confirm') this.pending = null;
           if (entries.length || !this.last?.roots.length) throw new SyntaxError('Ask “Why?” right after an answer that has a proof.');
+          if (this.last.explanation) return {...this.last,title:'Here’s the reasoning.',body:this.last.explanation};
           const path = walk(this.last.roots);
           const lines = path.slice(0, 12).map((n, i) => `${i + 1}. ${cap(n.kind)}: ${label(n)}`);
           if (path.length > 12) lines.push('See the full proof for the remaining steps.');
@@ -257,10 +282,18 @@ const Symbolic = (() => {
         else if (query.type === 'check') answer = check(db, query, !temporary && !turn.resumed);
         else if (query.type === 'universal') answer = universal(next, db, query);
         else answer = lookup(db, query, temporary);
-        if (importing && answer.status === 'learned') {
+        if (!entries.length && query?.type === 'check' && query.goals.length === 1 &&
+            answer.status === 'unknown' && !temporary && !turn.resumed && text.length < 1480 &&
+            /^(is|does|can|do|are|am) /i.test(text) && !/\b(s?he|it|they)\b/i.test(text)) {
+          answer.choices = [{label:'Investigate missing facts',text:'Investigate: ' + text}];
+        }
+        if (saving && answer.status === 'learned') {
+          answer.title = 'Saved ' + number(added.length, 'trade-off') + '.';
+          answer.body = 'I’ll reuse these comparisons in the same profile with matching measures. Remove any of them in Memory.';
+        } else if (importing && answer.status === 'learned') {
           answer.title = 'Added ' + added.length + ' world facts.';
           answer.body = 'Historical estimates from Unicode CLDR 47. Language shares may overlap. Missing values are unknown. Inspect a fact for its source field.';
-          answer.suggestions = ['What does Canada have?', 'Tell me about Japan'];
+          answer.suggestions = ['Rank all by population', 'Compare Canada and France by French share', 'Tell me about Japan'];
         } else if (removed) answer.body = `I replaced “${label(removed)}” with “${label(entries[0])}”. ${answer.status === 'learned' ? '' : answer.body}`.trim();
         else if (turn.resumed && answer.status === 'unknown') answer.body = `Thanks. ${summarize(added)} That still doesn’t settle the original question.`;
         else if (turn.resumed && answer.roots[0]?.kind === 'fact') answer.body = 'Thanks for letting me know. I’ll remember that in this chat.';

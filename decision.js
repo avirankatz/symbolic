@@ -58,6 +58,45 @@ const Decision = (() => {
     return { record, nodes };
   }
 
+  function numeric(db, candidates, read = a => a.o) {
+    let status, roots, value;
+    // A numeric lookup is a claim of functionality. Don't average or
+    // cherry-pick inconsistent observations, even from the same source.
+    const matches = candidates.filter(a => !a.neg);
+    roots = [];
+    status = matches.length ? 'known' : 'unknown';
+    for (const a of matches) {
+      const result = logic.inspect(db, a);
+      roots.push(...result.roots);
+      if (result.status !== 'true') status = 'conflict';
+      try {
+        const n = number(read(a));
+        if (value && compare(value, n)) status = 'conflict';
+        value = n;
+      } catch {
+        if (status !== 'conflict') status = 'nonnumeric';
+      }
+    }
+    // Signs are lexical in rules, but 2 and 2.0 denote the same
+    // number at a numeric boundary. Include explicit denials of aliases.
+    for (const a of candidates) {
+      if (!a.neg || !value) continue;
+      let denied;
+      try { denied = number(read(a)); } catch {
+        if (status !== 'conflict') status = 'nonnumeric';
+        roots.push(...logic.inspect(db, a).roots);
+        continue;
+      }
+      if (!compare(value, denied)) {
+        status = 'conflict';
+        roots.push(...logic.inspect(db, a).roots);
+      }
+    }
+    roots = [...new Set(roots)];
+    if (status !== 'known') value = undefined;
+    return {status, roots, value};
+  }
+
   function world(entries, state, proofs, limits, bounds) {
     const db = logic.saturate([...entries, ...state.entries], limits);
     const slots = new Map();
@@ -87,41 +126,8 @@ const Decision = (() => {
           status = String(value);
         }
       } else {
-        // A numeric lookup is a claim of functionality. Don't average or
-        // cherry-pick inconsistent observations, even from the same source.
         const candidates = slots.get(slot(s, p)) ?? [];
-        const matches = candidates.filter(a => !a.neg);
-        roots = [];
-        status = matches.length ? 'known' : 'unknown';
-        for (const a of matches) {
-          const result = logic.inspect(db, a);
-          roots.push(...result.roots);
-          if (result.status !== 'true') status = 'conflict';
-          try {
-            const n = number(a.o);
-            if (value && compare(value, n)) status = 'conflict';
-            value = n;
-          } catch {
-            if (status !== 'conflict') status = 'nonnumeric';
-          }
-        }
-        // Signs are lexical in rules, but 2 and 2.0 denote the same
-        // number at a numeric boundary. Include explicit denials of aliases.
-        for (const a of candidates) {
-          if (!a.neg || !value) continue;
-          let denied;
-          try { denied = number(a.o); } catch {
-            if (status !== 'conflict') status = 'nonnumeric';
-            roots.push(...logic.inspect(db, a).roots);
-            continue;
-          }
-          if (!compare(value, denied)) {
-            status = 'conflict';
-            roots.push(...logic.inspect(db, a).roots);
-          }
-        }
-        roots = [...new Set(roots)];
-        if (status !== 'known') value = undefined;
+        ({status, roots, value} = numeric(db, candidates));
         const bound = bounds.get(p);
         if (bound && !candidates.length) {
           value = bound;
@@ -339,6 +345,6 @@ const Decision = (() => {
       throw new SyntaxError('Use only factual statements and rules in a profile.');
     return turn.entries.map(e => ({ ...e, source: e.source ?? 'Local profile' }));
   }
-  return { evaluate, profile, parse: model.parse };
+  return { evaluate, profile, numeric, parse: model.parse };
 })();
 if (typeof module !== 'undefined') module.exports = Decision;

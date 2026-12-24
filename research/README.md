@@ -7,7 +7,7 @@ wrong answer look fully justified. The evidence here does not establish why
 earlier symbolic systems stalled or whether modern coding assistance
 removes their primary bottleneck.
 
-We asked three narrower questions.
+We began with three narrower questions. A [second round](#4-can-the-same-symbolic-memory-support-different-kinds-of-reasoning) tests planning, rule discovery, investigation and preference interviews.
 
 | Question | What we observed | What we still had to supply |
 |---|---|---|
@@ -21,7 +21,7 @@ but more than 90% of real-data comparisons still needed more information.
 The tests below separate implementation correctness from decision quality.
 
 Run `npm test` for regression checks and `npm run research` for both seeded
-batches, the corruption test and the full coverage sweep. All use local
+batches, the corruption test, the full coverage sweep and the second round. All use local
 fixtures. [Formal specification](../docs/decisions.md) ·
 [Logic oracle and scaling](../docs/logic.md) · [Coverage and masking](coverage.md)
 
@@ -135,6 +135,96 @@ They give a reason to preserve independent evidence, inspect source changes
 and validate important premises against ground truth. A consistent lie, a
 stale forecast, a missing alternative or a mistaken user preference can
 still pass formal checks.
+
+## 4. Can the same symbolic memory support different kinds of reasoning?
+
+The second iteration connects four additional operations to the signed
+database. Run `npm run research:reasoning` from the root. The full
+`npm run research` also includes the earlier experiments. Each study below
+is a programmatic simulation or an exhaustive check of a finite model.
+None used human participants.
+
+| Task | Independent check or comparison | Result | Observed limit |
+|---|---|---|---|
+| [Investigate](../docs/inquiry.md) | Enumerate partial signed assignments in 400 generated acyclic programs | Matched all 485 minimal routes and 283 question games | Relational witnesses require grounding evidence. Absent intermediate facts cannot be freely assumed. |
+| [Discover](../docs/induction.md) | Generate unseen labels from each of 14 conjunctions of up to three out of four traits | Recovered all 14 on the full 16-vector cube. Used 3.86 extra labels on average against 7.02 in random order. | With one hidden exception, the first unique classifier was wrong somewhere in every one of 28 variants. |
+| [Plan](../docs/planner.md) | Solve 1,000 finite worlds by Bellman relaxation over integer states | Exact agreement on minimum cost or infeasibility with uniform search, A* and A* with rule-derived goals | 32 independent goals took 33 A* expansions. A single shared action schema hit the search limit at 12 goals. |
+| [Choose](../docs/advisor.md) | Enumerate the feasible extreme weights independently for 400 comparisons | Matched every extreme point and worst loss where feasible. Both implementations reported 111 conflicts, 129 robust outcomes and 160 open results. | Exact optimization can still give poor advice under the wrong model of preferences. |
+
+Separate experiments measure how the system behaves outside its assumptions.
+With a hidden exception, 16 of the classifiers fired on a negative and 12
+missed positives. A second phase looks for both kinds of errors among
+available unlabelled cases. It detected all 28 failures with 80 extra
+labels in total. Only four failed on the first additional question. On the
+correctly specified conjunctions, checking every remaining case cost another
+10.14 labels per trial on average. The audit was extended after seeing the
+missed positives. These are development results, with no claim of
+independent validation on a new family.
+
+### Preference interviews and a deliberate model mismatch
+
+[The preference experiment](preferences.js) first checks the optimization
+mathematics. The primary algorithm clips a simplex of swing weights. The
+reference enumerates intersections of active constraints in marginal-rate
+coordinates using integer cofactors and then rescales each feasible ray.
+Seed 42071 determines 400 sets of signed comparisons over 2–5 measures.
+The agreement check compares the complete vertex sets and each option's
+worst loss. This experiment tests the solver against an independent
+implementation of the same assumptions.
+
+A second experiment generates 80 four-option decisions at each dimensionality
+using seeds 12452, 12453 and 12454. Attributes are integer draws from −4
+through 7 with a correction for constant columns. A hidden respondent assigns
+each measure a positive integer rate from 1 through 9. The solver sees only
+measurements and answers to questions it selects. Each trial uses at most six
+questions about isolated improvements. We count a certificate when an option
+is optimal under every remaining nonnegative linear weighting. The respondent
+scores the actual options independently.
+
+Each table row uses the same worlds and rates twice. In the first run the
+utility of a gain t on criterion j is rⱼ t. In the second it is
+rⱼ t / (1 + t). Gains are measured above the worst observed reading for
+each criterion. The respondent answers each question about improvements
+starting from that same worst reading. Total utility sums all measures.
+The solver still assumes linear preferences in both runs.
+
+| Measures | Linear certificates before questions | Linear certificates after ≤6 | Wrong | Diminishing returns certificates after ≤6 | Wrong |
+|---|---:|---:|---:|---:|---:|
+| 2 | 31/80 | 80/80 | 0 | 80/80 | 19 |
+| 3 | 6/80 | 59/80 | 0 | 71/80 | 31 |
+| 4 | 3/80 | 41/80 | 0 | 49/80 | 16 |
+
+All 180 certificates for the first group agreed with the hidden linear
+preferences. Under diminishing returns, **66 of the 200 certificates**
+contained only suboptimal choices. The solver became more willing to
+issue certificates even as its advice got worse. A mathematically valid
+certificate establishes a conditional statement about the formal model.
+The figures are specific to the generators and interview design.
+[Reproduce the first failure in chat](../examples/try-it.md). The runner
+reports the first error in each batch, including its original measurements,
+rates, answers and optimal set.
+
+**A check that uses stronger evidence.** After observing this failure, we
+implemented a second mode. Ask which of two *actual options* is preferable,
+use componentwise dominance and take the transitive closure. A simulated
+respondent supplies the comparisons directly from its true utility. All
+480 interviews returned a top option, with at most three comparisons for
+four alternatives. Per family, the runs used 60, 144 and 172 comparisons
+respectively across the three batches of 80. This tests the implementation
+of preference ordering under consistent and monotone replies. It relies on
+the respondent to solve local choices and offers no learned trade-offs for
+new option sets. It provides no evidence about the accuracy of extrapolating
+a person's preferences or their ability to make consistent comparisons.
+
+### What these results suggest
+
+Lower coding cost can make it practical to combine more reasoning
+procedures and check each against a separate reference. Which questions
+are worth asking, which measurements to collect and whether the chosen
+language represents the actual situation still determine the quality of
+the result. The sharpest failures here arose from an unrepresented
+exception, nonlinear preferences and search sensitivity to equivalent
+encodings. All three are reproducible without changing the vocabulary.
 
 ## What remains untested
 

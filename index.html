@@ -12,11 +12,18 @@
   <script src="arithmetic.js" defer></script>
   <script src="dialogue.js" defer></script>
   <script src="world.js" defer></script>
+  <script src="model.js" defer></script>
+  <script src="decision.js" defer></script>
+  <script src="readings.js" defer></script>
+  <script src="tradeoffs.js" defer></script>
+  <script src="inquiry.js" defer></script>
+  <script src="advisor.js" defer></script>
+  <script src="induction.js" defer></script>
+  <script src="prediction.js" defer></script>
+  <script src="planner.js" defer></script>
   <script src="symbolic.js" defer></script>
   <script src="proof.js" defer></script>
   <script src="session.js" defer></script>
-  <script src="model.js" defer></script>
-  <script src="decision.js" defer></script>
   <script src="examples/commute.js" defer></script>
   <script src="app.js" defer></script>
   <script src="lab.js" defer></script>
@@ -113,9 +120,23 @@
     <div id="dialog-body"></div>
   </dialog>
   <template id="guide-copy">
-    <p>Symbolic uses a small English grammar, not a language model. It starts with no personal or world knowledge. The opening example runs through the same parser as your messages.</p>
+    <p>Symbolic uses a small English grammar and explicit rules. It starts with empty memory. Choose a starter, edit it and run it, or send a message below. Your chat history includes experiments, even when they add nothing to memory.</p>
+    <h3>Ask about trade-offs</h3>
+    <p>List the options and one measure per line. Answer First, Second, Equal or Skip. Undo choice takes back your last answer. A profile lets you explicitly save the trade-offs using Keep tradeoffs.</p>
+    <blockquote>Choose: Bus, Rail, Taxi<br>Minimize dollars: 3, 8, 13<br>Minimize minutes: 55, 30, 20<br>Require: dollars &lt;= 10<br>Profile: travel</blockquote>
+    <p>Omit the numbers to look for a numeric predicate in memory. For example, teach “Bus costs 3. Rail costs 8.” and use “Minimize costs”.</p>
+    <p>Ask “Why?” to see when another option could win. If a dollar or minute can have a different value depending on your circumstances, select <strong>Compare whole options</strong>. You can also start a comparison with <code>Mode: whole</code> on its own line. This uses direct comparisons and assumes consistent preferences.</p>
+    <p>Try <code>Require: can board</code> or <code>Require: costs &lt;= my budget</code>. If evidence is missing, the assistant may ask about a fact supporting one of your rules. Replies during a comparison are temporary. Use <strong>Undo answer</strong> to take back a yes or no.</p>
+    <h3>Plan and investigate</h3>
+    <p>Start with “Plan:” and a goal. Put the starting facts and actions on their own lines. Action costs must be nonnegative integers. The planner searches the possible states and checks its plan by replaying the steps.</p>
+    <blockquote>Plan: Ada can enter.<br>Start: Ada is a member.<br>Buy pass (3): Ada is a member -> Ada has a pass.<br>Rule: If X has a pass then X can enter.</blockquote>
+    <p>Use “Investigate: Can Ada enter?” to look through rules in memory for missing evidence. Replies to the investigation are temporary.</p>
+    <h3>Discover and challenge a rule</h3>
+    <p>Try Discover in Examples. Supply at least two positive examples and one explicit negative. Use “Predict: Ren is a pilot. Can Ren enter?” to run the candidates separately. Test: yes and Test: no simulate labels for the proposed case. Check every hypothesis before explicitly teaching a rule.</p>
+    <h3>Compare recorded values</h3>
+    <p>Send “Learn world facts v1” and try “Rank all by population” or “Compare France and Canada by French share”. Ranks cover only available observations.</p>
     <h3>Have a conversation</h3>
-    <p>Say “Hi” or “Ask me something”. You can answer a follow-up in a few words. When I ask about a missing fact, “yes” or “no” teaches me your answer and I’ll try the original question again.</p>
+    <p>Say “Hi” or “Ask me something”. You can answer a follow-up in a few words. In ordinary chat, answering a missing fact prompt with “yes” or “no” teaches me your answer and I’ll try the original question again.</p>
     <blockquote>Sam lives in Oslo. Jules lives in Lima. Where does Sam live?<br>Then ask: What about Jules?</blockquote>
     <p>To change a single fact, be explicit: “Actually, Jules lives in Tokyo.” I’ll tell you what I replaced.</p>
     <h3>Teach it</h3>
@@ -167,6 +188,8 @@
             <button class="plain" id="add-option">+ Option</button>
             <button class="plain" id="add-measure">+ Measure</button>
           </div>
+          <button class="outlined" id="ask-weights">Draft a trade-off interview</button>
+          <p>Unsure of the weights? Draft a chat using only their signs and your limits. Chat can read memory and saves the draft locally.</p>
         </div>
         <div id="custom" hidden>
           <label for="program">Model JSON</label>

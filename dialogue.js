@@ -80,7 +80,7 @@ const Dialogue = (() => {
       return nextTopic(entries, 'I don’t have personal experiences or preferences.');
     }
     if (/^(?:help|what can you do|who are you|what(?:'s| is) your name|tell me about yourself|how do you work|how does this work)$/i.test(line)) {
-      return { reply: { status: 'guide', title: 'I’m Symbolic, a rule-based assistant.', body: 'I can remember what you tell me in this chat, ask follow-up questions, and show you how I reached an answer. My knowledge comes from this conversation, not the web.', roots: [], suggestions: ['Ask me something', 'What do you know?'] } };
+      return { reply: { status: 'guide', title: 'I’m Symbolic, a rule-based assistant.', body: 'Try Choose for trade-offs, Plan for a sequence of actions, Investigate for missing evidence, or Discover for possible rules. Examples has editable prompts. I use chat memory and the evidence you provide.', roots: [], suggestions: ['Ask me something', 'What do you know?'] } };
     }
   }
 

@@ -200,6 +200,16 @@ const Logic = (() => {
     return { status: yes ? 'true' : 'false', roots: [root] };
   }
 
+  // A local extension may coexist with old disputes. Detect a NEW pair
+  // of opposing conclusions anywhere in the extension, with both proofs.
+  function newConflict(before, after) {
+    for (const [k,n] of after.facts) {
+      if (before.facts.has(k)) continue;
+      const other = after.facts.get(key(opposite(n.atom)));
+      if (other) return [n,other];
+    }
+  }
+
   // Offer a testable missing premise, not a guess. Never invent a binding.
   function gap({ facts, rules }, goal) {
     for (const rule of rules) {
@@ -231,7 +241,7 @@ const Logic = (() => {
   }
 
   const builtinPredicate = p => axioms.some(rule => rule.if.some(a => a.p === p));
-  return { key, id, opposite, unify, saturate, inspect, gap, walk, builtinPredicate };
+  return { key, id, opposite, unify, saturate, inspect, newConflict, gap, walk, builtinPredicate };
 })();
 
 if (typeof module !== 'undefined') module.exports = Logic;

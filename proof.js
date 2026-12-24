@@ -97,6 +97,7 @@ function createProofViewer({ el, icon, inspect, label }) {
     canvas.scrollTop = 0;
     controls.hidden = true;
     if (!root) {
+      graph.className = '';
       graph.append(el('p', 'empty', 'Ask a question to see the reasoning here.'));
       return;
     }

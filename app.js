@@ -37,6 +37,9 @@ function save(reset = false) {
 }
 
 const examples = [
+  ...Advisor.examples, ...Planner.examples, ...Induction.examples, ...Inquiry.examples,
+  ['Compare imported estimates', 'Compare France and Canada by French share'],
+  ['Rank imported estimates', 'Rank all by population'],
   ['Chain of deductions', 'Pip is a robin. All robins are birds. All birds have wings.\n\nDoes Pip have wings?'],
   ['Import population, literacy and language estimates from Unicode CLDR 47', 'Learn world facts v1'],
   ['Have a conversation', 'Hi, my name is Sasha. I enjoy drawing and hiking.'],
@@ -99,6 +102,7 @@ byId('open-examples').onclick = () => {
 function inspect(item, heading) {
   const detail = el('div', 'detail');
   detail.append(el('h3', '', label(item)), el('code', '', Language.notation(item)));
+  if (item.hypothetical) detail.append(el('p', '', 'An unproven rule used only for this prediction.'));
   if (item.source) detail.append(el('p', '', `From “${item.source}”.`));
   if (item.parents) {
     detail.append(el('h3', '', 'Depends on'));
@@ -107,7 +111,7 @@ function inspect(item, heading) {
     detail.append(list);
   } else {
     const note = { assumption: 'A temporary premise. It isn’t saved.', missing: 'Needed by this rule, but not established.', unknown: 'Neither this nor its opposite was established.', number: 'An input to the calculation.' };
-    detail.append(el('p', '', item.builtin ? 'A built-in rule for ordered relationships.' : item.world ? 'Historical dataset estimate.' : note[item.kind] ?? 'Supplied in the conversation.'));
+    detail.append(el('p', '', item.builtin ? 'A built-in rule for ordered relationships.' : item.world ? 'Historical dataset estimate.' : item.source ? 'See source above.' : note[item.kind] ?? 'Supplied in the conversation.'));
   }
   openDialog(heading, detail);
 }
@@ -159,26 +163,62 @@ function showProof(roots, requested = false) {
   else byId('canvas').focus();
 }
 
+let displayedDb;
 function renderMemory() {
+  if (displayedDb === chat.db) return;
+  displayedDb = chat.db;
   byId('total').textContent = chat.entries.length;
   memory.replaceChildren();
   if (!chat.entries.length) memory.append(el('p', 'empty', 'Memory is empty. Send a fact or a rule to add it here.'));
   const derived = [...chat.db.facts.values()].filter(n => n.parents);
-  const groups = [['Facts', chat.entries.filter(e => e.atom)], ['Rules', chat.db.rules], ['Inferences', derived]];
-  for (const [name, entries] of groups) {
+  const groups = [
+    ['Preferences', chat.entries.filter(e => e.trade)],
+    ['Facts', chat.entries.filter(e => e.atom && !e.world && !e.trade)],
+    ['Rules', chat.db.rules], ['Inferences', derived],
+    ['World estimates', chat.entries.filter(e => e.world)]
+  ];
+  const results = el('div');
+  const search = el('input','memory-search');
+  search.type = 'search';
+  search.placeholder = 'Filter memory by name, property or source';
+  search.setAttribute('aria-label','Search memory');
+  search.oninput = () => drawMemory(results,groups,search.value);
+  if (chat.entries.length || derived.length) memory.append(search,results);
+  drawMemory(results,groups,'');
+}
+function drawMemory(results,groups,query) {
+  results.replaceChildren();
+  const needle = query.trim().toLowerCase();
+  const matches = entry => !needle || [label(entry), Language.notation(entry), entry.source]
+    .some(value => value?.toLowerCase().includes(needle));
+  for (const [name, group] of groups) {
+    const entries = group.filter(matches);
     if (!entries.length) continue;
-    memory.append(el('h3', '', `${name} (${entries.length})`));
-    for (const entry of entries) {
-      const item = el('div', `memory-item ${entry.kind}`);
-      const text = el('div');
-      text.append(el('strong', '', label(entry)), el('code', '', Language.notation(entry)));
-      if (entry.atom && chat.db.facts.has(Logic.key(Logic.opposite(entry.atom)))) text.append(el('span', 'warning', 'Conflicting evidence'));
-      const action = entry.parents ? button(`Show proof: ${label(entry)}`, 'icon', () => showProof([entry], true), 'branch')
-        : button(`Forget: ${label(entry)}`, 'icon', () => confirmForget(entry), 'trash');
-      item.append(icon(entry.kind), text, action);
-      memory.append(item);
+    results.append(el('h3', '', `${name} (${entries.length})`));
+    const rows = el('div');
+    results.append(rows);
+    let shown = 0;
+    function more() {
+      const start = shown;
+      shown += 60;
+      for (const entry of entries.slice(start,shown)) {
+        const item = el('div', `memory-item ${entry.kind}`);
+        const text = el('div');
+        text.append(el('strong', '', label(entry)), el('code', '', Language.notation(entry)));
+        if (entry.atom && chat.db.facts.has(Logic.key(Logic.opposite(entry.atom)))) text.append(el('span', 'warning', 'Conflicting evidence'));
+        const action = entry.parents ? button(`Show proof: ${label(entry)}`, 'icon', () => showProof([entry], true), 'branch')
+          : button(`Forget: ${label(entry)}`, 'icon', () => confirmForget(entry), 'trash');
+        item.append(icon(entry.kind), text, action);
+        rows.append(item);
+      }
+      if (shown < entries.length) {
+        const expand = button('Show more ' + name.toLowerCase(), 'outlined', () => { expand.remove(); more(); });
+        rows.append(expand);
+      }
     }
+    more();
   }
+  if (needle && !results.childElementCount) results.append(el('p','empty','No matching entries.'));
 }
 function confirmForget(entry) {
   confirmAction('Forget this premise?', `“${label(entry)}” will be removed from memory. I’ll recompute the conclusions. Earlier replies will stay in the conversation.`, 'Forget', () => {
@@ -219,14 +259,72 @@ byId('reset').onclick = () => confirmAction('Start a new chat?', 'This clears th
   resizeInput();
   input.focus();
 });
+const starters = [
+  ['Choose', 'Compare options', 'branch', Advisor.examples[0],
+    'Change the fares or journey times. Answer the follow-up questions to narrow the choices.'],
+  ['Plan', 'Find a sequence of actions', 'inference', Planner.examples[0],
+    'Numbers in parentheses are costs. Raise the train cost or teach “I have a pass.” first and try again.'],
+  ['Discover', 'Test competing rules', 'rule', Induction.examples[0],
+    'Look for a case that separates the rules. Try “Predict: Ren is a pilot. Can Ren enter?” before simulating a test.'],
+  ['Investigate', 'Find missing evidence', 'unknown', Inquiry.examples[0],
+    'Try yes, no or skip. Answers stay inside this investigation. Compare the alternative proofs in the inspector.'],
+  ['Explore', 'Load 884 estimates', 'database', ['World facts · CLDR 47','Learn world facts v1'],
+    'Add historical estimates to memory. Then try “Rank all by population” or “What is the French share of Canada?”'],
+  ['Prove', 'Trace a deduction', 'fact', ['From facts to conclusions', 'Pip is a robin. All robins are birds. All birds have wings. Does Pip have wings?'],
+    'These facts and rules enter memory. Try changing a condition, inspecting the proof or removing a premise.']
+];
 function showWelcome() {
-  messages.replaceChildren();
-  const welcome = el('div', 'welcome');
-  welcome.append(mark(), el('h3', '', 'What should we reason about?'), el('p', '', 'Give me facts and rules, then ask a question. Or choose an example to get started.'));
-  messages.append(welcome);
+  const welcome = el('div','welcome');
+  const choices = el('div','starters');
+  welcome.append(mark(),el('h3','','What do you want to work out?'),
+    el('p','','Start with a question or try an editable example.'),choices);
+  messages.replaceChildren(welcome);
   suggestions.replaceChildren();
   renderMemory();
   showProof([]);
+  function preview(index, selected) {
+    const [, , , [name, prompt], hint] = starters[index];
+    const graph = byId('graph');
+    const panel = el('div','starter-preview');
+    const draft = el('textarea');
+    draft.value = prompt;
+    draft.rows = Math.min(10, prompt.split('\n').length + Math.floor(prompt.length/45) + 1);
+    draft.spellcheck = false;
+    draft.setAttribute('aria-label','Editable example');
+    const run = button('Run example', 'run-example', () => {
+      if (!draft.value.trim()) return;
+      if (modal.open) modal.close();
+      send(draft.value.trim(), true);
+    }, 'play');
+    panel.append(el('span','eyebrow','Editable example'),el('h3','',name),draft,el('p','',hint),run);
+    graph.replaceChildren(panel);
+    selectTab(tabs[0]);
+    for (const [i,b] of [...choices.children].entries()) b.setAttribute('aria-pressed', String(index === i));
+    if (selected && !byId('dock').offsetWidth) {
+      openDialog(name, panel);
+      modal.addEventListener('close', () => {
+        if (welcome.isConnected && !graph.firstChild) graph.append(panel);
+      }, {once:true});
+    }
+  }
+  starters.forEach(([name,hint,symbol],i) => {
+    const b = button(name,'starter',() => preview(i,true),symbol);
+    b.append(el('small','',hint));
+    choices.append(b);
+  });
+  preview(0,false);
+}
+
+function audit({heading,scoreTable,vertices,loss,conditions}) {
+  const details = el('details','audit');
+  details.append(el('summary','','Check the trade-offs'));
+  const line = text => details.append(el('p','',text));
+  if (conditions.length) line('Comparisons · ' + conditions.join(' · '));
+  line(heading + '. Zero is worst and one is best among eligible options.');
+  scoreTable.forEach((text,i) => line(text + ' · worst loss ' + loss[i].value));
+  line('I tested every extreme weighting below. A linear score difference at any other allowed weighting is a mixture of these differences.');
+  details.append(el('code','',vertices.map(row => row.join('  ·  ')).join('\n')));
+  return details;
 }
 
 function copyAnswer(answer) {
@@ -249,6 +347,7 @@ function copyAnswer(answer) {
   return copy;
 }
 const statuses = {
+  plan: ['branch', 'Plan'], open: ['unknown', 'Trade-off'], choice: ['check', 'Conditional choice'],
   proven: ['check', 'Proven'], refuted: ['check', 'Refuted'], found: ['database', 'Found'], learned: ['database', 'Learned'],
   conflict: ['alert', 'Conflict'], invalid: ['alert', 'Not parsed'], unknown: ['unknown', 'Unknown'], calculated: ['check', 'Calculated'],
   hypothesis: ['fact', 'Hypothesis'], known: ['database', 'In memory'], guide: ['book', 'Guide'], chat: ['book', 'Conversation']
@@ -256,7 +355,7 @@ const statuses = {
 function send(text, example = false) {
   const answer = chat.respond(text);
   events.push({ text, example });
-  if (!example) save();
+  save();
   appendTurn({ text, answer, example }, true);
   if (!example) input.focus({ preventScroll: true });
 }
@@ -284,12 +383,15 @@ function appendTurn({ text, answer, example }, latest) {
   }
   metaBar.append(copyAnswer(answer));
   reply.append(author, el('h3', '', answer.title), el('p', 'explanation', answer.body));
-  if (answer.temporary) reply.append(el('p', 'temporary', 'Temporary assumption · Memory unchanged'));
+  if (answer.certificate) reply.append(audit(answer.certificate));
+  if (answer.temporary) reply.append(el('p', 'temporary', 'Temporary · Memory unchanged'));
   reply.append(metaBar);
   turn.append(user, reply);
   messages.append(turn);
   if (!latest) return;
-  suggestions.replaceChildren(...answer.suggestions.map(s => button(s, 'suggestion', () => send(s), 'arrow')));
+  const actions = [...(answer.choices ?? []), ...answer.suggestions.map(text => ({label:text,text}))];
+  suggestions.replaceChildren(...actions.map(a => button(a.label, 'suggestion', () => send(a.text), 'arrow')));
+  suggestions.scrollLeft = suggestions.scrollTop = 0;
   renderMemory();
   showProof(answer.roots);
   const maxTop = messages.scrollHeight - messages.clientHeight;
@@ -333,7 +435,7 @@ function start() {
     warn('Couldn’t load your chat. Start a new chat to replace the saved data.');
     saved = undefined;
   }
-  if (!session) return send(examples[0][1], true);
+  if (!session) return showWelcome();
   chat = session.chat;
   events = session.events;
   input.value = session.draft;

@@ -213,6 +213,29 @@
     lab.showModal();
     lab.scrollTop = 0;
   };
+  byId('ask-weights').onclick = () => {
+    try {
+      const model = build();
+      DecisionModel.compile(model);
+      if (input.value.trim()) throw new Error('Finish your current chat draft first.');
+      if (model.actions.some(a => /,|\band\b/i.test(a))) throw new Error('Use option names without commas or “and”.');
+      const lines = ['Choose: ' + model.actions.join(', ')];
+      measures.forEach((m,j) => {
+        const sign = DecisionModel.number(m.weight.trim()).n;
+        if (!sign) throw new Error('Give each measure a positive or negative direction first.');
+        const name = m.name.trim();
+        const values = options.map(a => a.values[j].trim() || '?');
+        lines.push((sign < 0n ? 'Minimize ' : 'Maximize ') + name + ': ' + values.join(', '));
+        if (m.min.trim()) lines.push('Require: ' + name + ' >= ' + m.min.trim());
+        if (m.max.trim()) lines.push('Require: ' + name + ' <= ' + m.max.trim());
+      });
+      const prompt = lines.join('\n');
+      if (prompt.length > 1500) throw new Error('Use a shorter comparison for chat.');
+      Advisor.respond(prompt, chat);
+      lab.close();
+      insert(prompt);
+    } catch (e) { error(e); }
+  };
   byId('edit-model').onclick = () => {
     try {
       const model = build();
